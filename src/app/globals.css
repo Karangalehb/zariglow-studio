@@ -1,0 +1,213 @@
+@import "tailwindcss";
+
+:root {
+  --bg-deep: #141224;
+  --surface-glass: rgba(31, 29, 49, 0.78);
+  --surface-card: rgba(27, 25, 44, 0.84);
+  --gold-line: rgba(235, 198, 108, 0.62);
+  --gold-outer: rgba(235, 198, 108, 0.34);
+  --gold-pin: #f6d57a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+  background:
+    radial-gradient(ellipse 52% 72% at 6% 42%, rgba(155, 58, 134, 0.48) 0%, transparent 68%),
+    radial-gradient(ellipse 52% 70% at 95% 36%, rgba(28, 140, 162, 0.42) 0%, transparent 68%),
+    radial-gradient(ellipse 46% 52% at 50% 96%, rgba(56, 40, 96, 0.36) 0%, transparent 70%),
+    linear-gradient(118deg, #32183f 0%, #1d1e36 48%, #163345 100%);
+  background-attachment: fixed;
+  color: #f8fafc;
+  font-family: "Plus Jakarta Sans", "Segoe UI", ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+.font-display {
+  font-family: "Plus Jakarta Sans", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+/* Signature Option C Double-Framed Dashed Zari Gold Stitched Card with 4 Corner Rivets */
+.atelier-card,
+.atelier-card-vibrant {
+  position: relative;
+  background: linear-gradient(
+    145deg,
+    rgba(35, 31, 56, 0.82) 0%,
+    rgba(24, 23, 42, 0.9) 100%
+  );
+  border: 1px solid var(--gold-outer);
+  box-shadow:
+    0 18px 44px rgba(6, 5, 16, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(18px);
+}
+
+.atelier-card::before,
+.atelier-card-vibrant::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: inherit;
+  border: 1px dashed var(--gold-line);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.atelier-card::after,
+.atelier-card-vibrant::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(circle at 12px 12px, #fde68a 0 2.1px, rgba(212, 175, 55, 0.35) 2.6px, transparent 4px),
+    radial-gradient(circle at calc(100% - 12px) 12px, #fde68a 0 2.1px, rgba(212, 175, 55, 0.35) 2.6px, transparent 4px),
+    radial-gradient(circle at 12px calc(100% - 12px), #fde68a 0 2.1px, rgba(212, 175, 55, 0.35) 2.6px, transparent 4px),
+    radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), #fde68a 0 2.1px, rgba(212, 175, 55, 0.35) 2.6px, transparent 4px);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.atelier-card > *,
+.atelier-card-vibrant > * {
+  position: relative;
+  z-index: 3;
+}
+
+/* Sleek Frosted Hero Panel (matching reference center banner) */
+.atelier-hero-glass {
+  background: linear-gradient(
+    90deg,
+    rgba(46, 39, 68, 0.56) 0%,
+    rgba(39, 43, 66, 0.62) 50%,
+    rgba(34, 52, 72, 0.56) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 12px 32px rgba(7, 6, 18, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(18px);
+}
+
+/* Floating Stitched Navbar */
+.atelier-navbar {
+  position: relative;
+  background: linear-gradient(
+    90deg,
+    rgba(44, 30, 62, 0.84) 0%,
+    rgba(31, 31, 52, 0.86) 50%,
+    rgba(28, 46, 64, 0.84) 100%
+  );
+  border: 1px solid rgba(235, 198, 108, 0.42);
+  box-shadow:
+    0 14px 36px rgba(6, 5, 18, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(20px);
+}
+
+.atelier-navbar::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: inherit;
+  border: 1px dashed rgba(235, 198, 108, 0.45);
+  pointer-events: none;
+}
+
+/* Exact Reference Headline Gradient: Magenta -> Warm Gold -> Peacock Cyan */
+.zari-gradient-text {
+  background: linear-gradient(
+    90deg,
+    #f062b5 0%,
+    #f5a962 34%,
+    #f5d061 52%,
+    #7ae2c8 78%,
+    #52d4f0 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Signature Reference Buttons */
+.btn-new-project {
+  background: linear-gradient(90deg, #d946ef 0%, #d455b8 46%, #45c4c0 100%);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 6px 20px rgba(217, 70, 239, 0.26);
+}
+
+.btn-generate-zari {
+  background: linear-gradient(90deg, #caa046 0%, #e5bf69 36%, #db7eb6 74%, #d153b8 100%);
+  border: 1px solid rgba(253, 230, 138, 0.65);
+  box-shadow: 0 8px 24px rgba(212, 175, 55, 0.24);
+}
+
+.btn-apply-mint {
+  background: linear-gradient(95deg, #62d8cf 0%, #8de5b5 100%);
+  border: 1.5px solid #e7c56b;
+  color: #102422;
+  box-shadow: 0 4px 14px rgba(98, 216, 207, 0.22);
+}
+
+.silk-shimmer-bar {
+  background: linear-gradient(
+    90deg,
+    #d4af37 0%,
+    #f5d061 35%,
+    #62d8cf 70%,
+    #d946ef 100%
+  );
+}
+
+.glow-ring-gold {
+  box-shadow:
+    0 0 0 1.5px rgba(245, 208, 97, 0.85),
+    0 0 20px rgba(98, 216, 207, 0.22);
+}
+
+/* Sleek scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(18, 16, 32, 0.75);
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #d4af37, #62d8cf);
+  border-radius: 9999px;
+}
+
+/* Woven textile grain overlay */
+.fabric-weave {
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.032) 0px,
+      rgba(255, 255, 255, 0.032) 1px,
+      transparent 1px,
+      transparent 3.5px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.032) 0px,
+      rgba(255, 255, 255, 0.032) 1px,
+      transparent 1px,
+      transparent 3.5px
+    );
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
