@@ -9,13 +9,16 @@ import {
   Eye,
   EyeOff,
   FlipHorizontal2,
+  Flower2,
   Lock,
   Move,
+  Palette,
   PlayCircle,
   RefreshCw,
   RotateCcw,
   RotateCw,
   Search,
+  SlidersHorizontal,
   Sparkles,
   SwitchCamera,
   Undo2,
@@ -28,6 +31,7 @@ import { getStitchById } from "@/data/stitches";
 import { generateFourPatternOptions } from "@/lib/embroideryEngine";
 import {
   EmbroideryOption,
+  OneHandedMode,
   PatternDesignTemplate,
   VariationStyleId,
 } from "@/types/embroidery";
@@ -42,6 +46,7 @@ interface ArCameraViewProps {
   onSelectPattern: (patternId: string) => void;
   onPaletteChange: (paletteId: string) => void;
   onOpenStitchVideo: (stitchId: string) => void;
+  oneHandedMode?: OneHandedMode;
 }
 
 interface ArTransform {
@@ -147,7 +152,11 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
   onSelectPattern,
   onPaletteChange,
   onOpenStitchVideo,
+  oneHandedMode = "off",
 }) => {
+  const [mobileArTab, setMobileArTab] = useState<
+    "controls" | "brush" | "palette" | "patterns"
+  >("controls");
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const frozenCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -337,6 +346,7 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
     stopCamera();
     setFrozenImageUrl(dataUrl);
     setCleanBrushActive(true);
+    setMobileArTab("brush");
     setShowBeforeClean(false);
   };
 
@@ -537,19 +547,19 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Option C Frosted Hero Header */}
-      <section className="atelier-hero-glass rounded-2xl px-5 py-4 sm:px-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-teal-300/60 bg-teal-400/15 px-3 py-0.5 text-[11px] font-bold text-teal-200 mb-1.5">
+      {/* Option C Frosted Hero Header (compact on mobile so camera viewfinder appears immediately!) */}
+      <section className="atelier-hero-glass rounded-2xl px-4 py-3.5 sm:px-6 sm:py-4 flex flex-wrap items-center justify-between gap-3 lg:gap-4">
+        <div className="min-w-0">
+          <div className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-teal-300/60 bg-teal-400/15 px-3 py-0.5 text-[11px] font-bold text-teal-200 mb-1.5">
             <Camera className="w-3 h-3" />
             AR Camera Studio · Live SVG Overlay, Glass Tracing Lock &amp; Cloth Print Remover
           </div>
-          <h2 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight">
+          <h2 className="font-display text-lg sm:text-[28px] font-bold tracking-tight leading-tight">
             <span className="zari-gradient-text">
               AR Cloth Try-On &amp; Glass Tracing
             </span>
           </h2>
-          <p className="mt-1 text-xs sm:text-sm text-slate-300/85 max-w-2xl">
+          <p className="hidden sm:block mt-1 text-xs sm:text-sm text-slate-300/85 max-w-2xl">
             Point your camera at real cloth (or rest your phone on a glass/stand to trace) to project any of your{" "}
             <strong className="text-amber-200">
               {allPatterns.length.toLocaleString()} interactive SVG designs
@@ -558,7 +568,11 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          className={`flex flex-wrap items-center gap-2 w-full sm:w-auto ${
+            oneHandedMode === "left" ? "justify-start" : "justify-start sm:justify-end"
+          }`}
+        >
           {!cameraActive ? (
             <button
               type="button"
@@ -626,12 +640,44 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
         </div>
       )}
 
-      {/* Main 2-Column AR Studio */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left Controls Sidebar */}
-        <aside className="lg:col-span-4 xl:col-span-3 atelier-card rounded-2xl p-5 space-y-4">
+      {/* Main 2-Column AR Studio (Mobile: Live AR Stage FIRST + Tabbed Control Dock below; Desktop: Controls Left + Stage Right!) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
+        {/* Left Controls Sidebar (Mobile: compact 4-tab thumb deck!) */}
+        <aside className="order-2 lg:order-1 lg:col-span-4 xl:col-span-3 atelier-card rounded-2xl p-4 lg:p-5 space-y-4">
+          {/* MOBILE 4-TAB AR CONTROL SWITCHER */}
+          <div className="lg:hidden grid grid-cols-4 gap-1 rounded-xl border border-amber-300/35 bg-black/35 p-1">
+            {(
+              [
+                { id: "controls", label: "Overlay", icon: SlidersHorizontal },
+                { id: "brush", label: "Print Clean", icon: Eraser },
+                { id: "palette", label: "Colors", icon: Palette },
+                { id: "patterns", label: "Patterns", icon: Flower2 },
+              ] as const
+            ).map((t) => {
+              const Icon = t.icon;
+              const active = mobileArTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setMobileArTab(t.id)}
+                  className={`flex flex-col items-center justify-center gap-0.5 rounded-lg py-2 min-h-[44px] text-[10px] font-bold transition active:scale-95 ${
+                    active ? "btn-apply-mint" : "text-slate-300 hover:bg-white/10"
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span className="leading-none">{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
           {/* 1. AR SVG Overlay Transform Controls */}
-          <div className="space-y-2.5">
+          <div
+            className={`space-y-2.5 ${
+              mobileArTab === "controls" ? "block" : "hidden lg:block"
+            }`}
+          >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-[14px] font-semibold text-white">
                 AR Overlay Controls
@@ -792,7 +838,10 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
           </div>
 
           {/* 2. Frozen Cloth Print Remover Brush Controls (ONLY for removing physical prints from cloth!) */}
-          {frozenImageUrl && (
+          <div
+            className={mobileArTab === "brush" ? "block" : "hidden lg:block"}
+          >
+          {frozenImageUrl ? (
             <div className="rounded-xl border border-teal-300/45 bg-teal-950/25 p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-teal-200 inline-flex items-center gap-1.5">
@@ -862,10 +911,24 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
                 </button>
               </div>
             </div>
+          ) : (
+            <div className="lg:hidden rounded-xl border border-amber-300/35 bg-black/25 p-3 text-center space-y-2">
+              <p className="text-xs font-semibold text-amber-200">
+                Freeze Camera or Upload Cloth First
+              </p>
+              <p className="text-[11px] text-slate-300">
+                Tap <strong>Freeze &amp; Remove Cloth Print</strong> during live camera or <strong>Upload Cloth Photo</strong> to brush away an old print from your cloth.
+              </p>
+            </div>
           )}
+          </div>
 
           {/* 3. Variation + Thread Palette Switcher */}
-          <div className="space-y-2">
+          <div
+            className={`space-y-2 ${
+              mobileArTab === "palette" ? "block" : "hidden lg:block"
+            }`}
+          >
             <h3 className="text-[13px] font-semibold text-white">
               Variation &amp; Thread Palette
             </h3>
@@ -926,7 +989,11 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
           </div>
 
           {/* 4. Quick SVG Pattern Picker (All 1,085+ Patterns) */}
-          <div className="space-y-1.5">
+          <div
+            className={`space-y-1.5 ${
+              mobileArTab === "patterns" ? "block" : "hidden lg:block"
+            }`}
+          >
             <h3 className="text-[13px] font-semibold text-white">
               Choose SVG Pattern ({allPatterns.length.toLocaleString()})
             </h3>
@@ -965,12 +1032,12 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
           </div>
         </aside>
 
-        {/* Right Main AR Stage */}
-        <section className="lg:col-span-8 xl:col-span-9 atelier-card rounded-2xl p-4 space-y-3.5">
+        {/* Right Main AR Stage (FIRST on mobile so camera/cloth viewfinder is right at the top!) */}
+        <section className="order-1 lg:order-2 lg:col-span-8 xl:col-span-9 atelier-card rounded-2xl p-3.5 sm:p-4 space-y-3.5">
           {/* Interactive AR Viewport */}
           <div
             ref={stageRef}
-            className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-amber-300/35 bg-[radial-gradient(circle_at_center,#25213d_0%,#110f20_100%)] select-none shadow-inner"
+            className="relative aspect-[4/3] sm:aspect-[16/10] w-full overflow-hidden rounded-xl border border-amber-300/35 bg-[radial-gradient(circle_at_center,#25213d_0%,#110f20_100%)] select-none shadow-inner"
           >
             {/* 1. Live Camera Stream */}
             <video
@@ -992,7 +1059,7 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
                   onPointerUp={handleBrushUp}
                   className={`absolute inset-0 w-full h-full object-cover ${
                     showBeforeClean ? "opacity-0 pointer-events-none" : "opacity-100"
-                  } ${cleanBrushActive && !lockedForTracing ? "cursor-crosshair" : ""}`}
+                  } ${cleanBrushActive && !lockedForTracing ? "touch-none cursor-crosshair" : ""}`}
                 />
                 {showBeforeClean && (
                   <img
@@ -1038,7 +1105,7 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
                 className={`absolute z-10 flex items-center justify-center transition-shadow ${
                   cleanBrushActive || lockedForTracing
                     ? "pointer-events-none"
-                    : "cursor-grab hover:ring-1 hover:ring-amber-300/65 rounded-2xl"
+                    : "touch-none cursor-grab hover:ring-1 hover:ring-amber-300/65 rounded-2xl"
                 }`}
               >
                 {hasInteractiveSvg ? (
@@ -1106,12 +1173,12 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
             )}
 
             {!hoveredStitchDef && !lockedForTracing && (
-              <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-20 whitespace-nowrap rounded-full border border-white/15 bg-[#141126]/80 px-3 py-1 text-[10px] font-medium text-slate-200 backdrop-blur-md">
+              <div className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 max-w-[92%] truncate rounded-full border border-white/15 bg-[#141126]/80 px-3 py-1 text-[10px] font-medium text-slate-200 backdrop-blur-md">
                 {cleanBrushActive ? (
-                  "Brush directly over any old print on your cloth to erase it"
+                  "Brush over old cloth print to erase"
                 ) : (
                   <span className="inline-flex items-center gap-1">
-                    <Move className="w-3 h-3 text-amber-300" /> Drag SVG design anywhere · Hover or click any stitch for tutorial
+                    <Move className="w-3 h-3 text-amber-300 shrink-0" /> Drag SVG · Tap stitch for video
                   </span>
                 )}
               </div>

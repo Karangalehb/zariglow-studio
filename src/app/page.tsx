@@ -1,15 +1,20 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowLeft,
+  ArrowUp,
   Bookmark,
   Camera,
   Download,
   Flower2,
+  Hand,
   Palette,
+  Plus,
   Scissors,
   Sparkles,
   Video,
+  X,
 } from "lucide-react";
 import { getGarmentById } from "@/data/garments";
 import {
@@ -47,6 +52,7 @@ import {
   ActiveTab,
   CuratedDesign,
   EmbroideryOption,
+  OneHandedMode,
   PatternDesignTemplate,
   PhotoPlacementTransform,
   SavedLookbookItem,
@@ -67,6 +73,17 @@ const DEFAULT_PHOTO_TRANSFORM: PhotoPlacementTransform = {
   scale: 0.92,
   rotation: 0,
   opacity: 0.96,
+};
+
+const ONE_HANDED_STORAGE_KEY = "zariglow_one_handed_v1";
+
+const TAB_TITLES: Record<ActiveTab, string> = {
+  studio: "Atelier",
+  patterns: "Pattern Designs",
+  ar: "AR Camera",
+  gallery: "Clothing Looks",
+  library: "Stitch Videos",
+  lookbook: "My Lookbook",
 };
 
 function NeedleBrandEmblem() {
@@ -132,6 +149,8 @@ function NeedleBrandEmblem() {
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("studio");
+  const [tabHistory, setTabHistory] = useState<ActiveTab[]>([]);
+  const [oneHandedMode, setOneHandedMode] = useState<OneHandedMode>("off");
   const [studioMode, setStudioMode] = useState<"compose" | "ai">("compose");
 
   // Studio Design State
@@ -224,8 +243,135 @@ export default function HomePage() {
     setCustomVideos(loadCustomVideos());
     setGeminiApiKey(loadSavedGeminiKey());
     setCustomPatternRecords(loadUploadedPatternRecords());
+    try {
+      const savedHand = localStorage.getItem(ONE_HANDED_STORAGE_KEY);
+      if (savedHand === "right" || savedHand === "left" || savedHand === "off") {
+        setOneHandedMode(savedHand);
+      }
+    } catch {
+      // ignore storage errors
+    }
     setHydrated(true);
   }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      localStorage.setItem(ONE_HANDED_STORAGE_KEY, oneHandedMode);
+    } catch {
+      // ignore storage errors
+    }
+  }, [oneHandedMode, hydrated]);
+
+  // Keep refs to current modal & history state so hardware/browser Back (popstate) works smoothly
+  const navStateRef = useRef({
+    activeTab,
+    tabHistory,
+    hasVideo: false,
+    hasInspector: false,
+  });
+  navStateRef.current = {
+    activeTab,
+    tabHistory,
+    hasVideo: Boolean(activeVideoStitchId),
+    hasInspector: Boolean(inspectorContext),
+  };
+
+  const pushBrowserHistoryState = useCallback(() => {
+    if (typeof window !== "undefined") {
+      try {
+        window.history.pushState({ zariglowNav: true }, "");
+      } catch {
+        // ignore history API errors
+      }
+    }
+  }, []);
+
+  const navigateToTab = useCallback(
+    (nextTab: ActiveTab) => {
+      if (nextTab === activeTab) return;
+      setTabHistory((prev) => [...prev.slice(-19), activeTab]);
+      setActiveTab(nextTab);
+      pushBrowserHistoryState();
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    },
+    [activeTab, pushBrowserHistoryState]
+  );
+
+  const openInspector = useCallback(
+    (ctx: NonNullable<typeof inspectorContext>) => {
+      pushBrowserHistoryState();
+      setInspectorContext(ctx);
+    },
+    [pushBrowserHistoryState]
+  );
+
+  const openStitchVideo = useCallback(
+    (sid: string) => {
+      pushBrowserHistoryState();
+      setActiveVideoStitchId(sid);
+    },
+    [pushBrowserHistoryState]
+  );
+
+  const canGoBack = Boolean(
+    activeVideoStitchId ||
+      inspectorContext ||
+      tabHistory.length > 0 ||
+      activeTab !== "studio"
+  );
+
+  const handleGoBack = useCallback(() => {
+    if (navStateRef.current.hasVideo) {
+      setActiveVideoStitchId(null);
+      return;
+    }
+    if (navStateRef.current.hasInspector) {
+      setInspectorContext(null);
+      return;
+    }
+    if (navStateRef.current.tabHistory.length > 0) {
+      const nextHistory = [...navStateRef.current.tabHistory];
+      const prevTab = nextHistory.pop()!;
+      setTabHistory(nextHistory);
+      setActiveTab(prevTab);
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      return;
+    }
+    if (navStateRef.current.activeTab !== "studio") {
+      setActiveTab("studio");
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      handleGoBack();
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [handleGoBack]);
+
+  const cycleOneHandedMode = () => {
+    setOneHandedMode((curr) => {
+      const next: OneHandedMode =
+        curr === "off" ? "right" : curr === "right" ? "left" : "off";
+      showToast(
+        next === "right"
+          ? "One-Handed Mode ON (Right Thumb) — controls lowered for easy reach!"
+          : next === "left"
+          ? "One-Handed Mode ON (Left Thumb) — controls shifted to left edge!"
+          : "One-Handed Mode OFF — standard layout restored."
+      );
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (hydrated) saveUploadedPatternRecords(customPatternRecords);
@@ -313,7 +459,7 @@ export default function HomePage() {
       setSelectedStitchIds(hydrated.stitchIds);
       setBaseTitle(hydrated.name);
       setEmbroideryTransform(DEFAULT_GARMENT_TRANSFORM);
-      setActiveTab("studio");
+      navigateToTab("studio");
       showToast(
         `Converted "${record.name}" into 5 interactive stitch layers — hover stitches, drag on garment & switch palettes live!`
       );
@@ -347,7 +493,7 @@ export default function HomePage() {
       if (prev.includes(stitchId)) return prev;
       return [...prev.slice(0, 6), stitchId];
     });
-    setActiveTab("studio");
+    navigateToTab("studio");
     showToast(`Added ${getStitchById(stitchId).name} to your Atelier!`);
   };
 
@@ -469,7 +615,7 @@ export default function HomePage() {
     setSelectedPatternId(pattern.id);
     setBaseTitle(pattern.name);
     setEmbroideryTransform(DEFAULT_GARMENT_TRANSFORM);
-    setActiveTab("studio");
+    navigateToTab("studio");
     showToast(
       `Stitched "${pattern.name}" onto your Blank ${
         targetGarmentId === "dress" ? "Dress" : "Kurta"
@@ -489,7 +635,7 @@ export default function HomePage() {
     setSelectedPatternId(null);
     setAiDescriptions(undefined);
     setStudioMode("compose");
-    setActiveTab("studio");
+    navigateToTab("studio");
     showToast(`Loaded "${design.title}" into your Atelier!`);
   };
 
@@ -535,7 +681,7 @@ export default function HomePage() {
   };
 
   const handleNewProject = () => {
-    setActiveTab("studio");
+    navigateToTab("studio");
     setCustomPhotoDataUrl(null);
     setSeed((s) => s + 37);
     setOptionPaletteOverrides({});
@@ -583,28 +729,138 @@ export default function HomePage() {
     ? lookbook.find((i) => i.option.id === inspectorContext.option.id)
     : undefined;
 
+  const mobileTabs: Array<{
+    id: ActiveTab;
+    shortLabel: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: number;
+  }> = [
+    { id: "studio", shortLabel: "Atelier", icon: Scissors },
+    { id: "patterns", shortLabel: "Patterns", icon: Flower2 },
+    { id: "ar", shortLabel: "AR Cam", icon: Camera },
+    { id: "gallery", shortLabel: "Looks", icon: Palette },
+    { id: "library", shortLabel: "Videos", icon: Video },
+    {
+      id: "lookbook",
+      shortLabel: "Saved",
+      icon: Bookmark,
+      badge: lookbook.length > 0 ? lookbook.length : undefined,
+    },
+  ];
+
+  const isOneHanded = oneHandedMode !== "off";
+
   return (
-    <div className="min-h-screen flex flex-col px-4 py-4 sm:px-6 lg:px-8">
-      <div className="mx-auto w-full max-w-[1380px] flex-1 flex flex-col gap-5">
-        {/* FLOATING STITCHED HEADER NAVBAR */}
-        <header className="atelier-navbar rounded-2xl px-5 py-3 no-print">
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
-            {/* Brand */}
-            <button
-              type="button"
-              onClick={() => setActiveTab("studio")}
-              className="flex items-center gap-3 text-left group"
-            >
-              <NeedleBrandEmblem />
-              <div>
-                <h1 className="text-[17px] font-bold tracking-tight text-white leading-tight">
-                  ZariGlow Studio
+    <div
+      className={`min-h-screen flex flex-col px-3 pt-2.5 sm:px-5 lg:px-8 lg:py-4 transition-[padding] duration-300 ${
+        isOneHanded ? "pb-40 lg:pb-4" : "pb-24 lg:pb-4"
+      }`}
+    >
+      <div
+        className={`mx-auto w-full max-w-[1380px] flex-1 flex flex-col gap-3.5 lg:gap-5 transition-[padding] duration-300 ${
+          isOneHanded ? "pt-14 lg:pt-0" : ""
+        }`}
+      >
+        {/* MOBILE SLIM STICKY APP BAR (Thumb-Friendly Back + Screen Title + One-Handed Mode + New) */}
+        <header className="lg:hidden sticky top-2 z-30 atelier-navbar rounded-2xl px-3 py-2 no-print">
+          <div className="relative z-10 flex items-center justify-between gap-2">
+            {/* Left: Real Back Button or Brand */}
+            <div className="flex items-center gap-2 min-w-0">
+              {canGoBack ? (
+                <button
+                  type="button"
+                  onClick={handleGoBack}
+                  aria-label="Go back"
+                  className="inline-flex h-10 items-center gap-1 rounded-xl border border-amber-300/65 bg-amber-300/15 px-2.5 text-xs font-bold text-amber-100 active:scale-95 transition"
+                >
+                  <ArrowLeft className="w-4 h-4 shrink-0" />
+                  <span>Back</span>
+                </button>
+              ) : (
+                <div className="flex items-center shrink-0">
+                  <NeedleBrandEmblem />
+                </div>
+              )}
+
+              <div className="min-w-0">
+                <h1 className="truncate text-[14px] font-bold tracking-tight text-white leading-tight">
+                  {TAB_TITLES[activeTab]}
                 </h1>
-                <p className="text-[11px] font-medium text-slate-300/80">
-                  Embroidery Art &amp; Stitch Atelier
+                <p className="truncate text-[10px] font-medium text-amber-200/80 leading-tight">
+                  ZariGlow Studio
                 </p>
               </div>
-            </button>
+            </div>
+
+            {/* Right: One-Handed Mode Toggle + New Project */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={cycleOneHandedMode}
+                aria-label="Toggle One-Handed Mode"
+                title="Cycle One-Handed Mode (Off / Right Thumb / Left Thumb)"
+                className={`inline-flex h-10 items-center gap-1 rounded-xl border px-2.5 text-[11px] font-bold transition active:scale-95 ${
+                  isOneHanded
+                    ? "border-teal-300 bg-gradient-to-r from-teal-400/25 to-amber-300/25 text-teal-100 shadow-[0_0_14px_rgba(94,234,212,0.28)]"
+                    : "border-white/15 bg-white/[0.06] text-slate-200 hover:border-amber-300/55"
+                }`}
+              >
+                <Hand className="w-3.5 h-3.5 text-amber-300" />
+                <span>
+                  {oneHandedMode === "off"
+                    ? "1-Hand"
+                    : oneHandedMode === "right"
+                    ? "1H · R"
+                    : "1H · L"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleNewProject}
+                aria-label="New Stitch Project"
+                title="Start a fresh 4-option embroidery project"
+                className="btn-new-project inline-flex h-10 w-10 items-center justify-center rounded-xl text-white active:scale-95 transition"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* DESKTOP FLOATING STITCHED HEADER NAVBAR (Option C preserved 100% intact!) */}
+        <header className="hidden lg:block atelier-navbar rounded-2xl px-5 py-3 no-print">
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+            {/* Brand + Optional Desktop Back Button */}
+            <div className="flex items-center gap-3">
+              {canGoBack && (
+                <button
+                  type="button"
+                  onClick={handleGoBack}
+                  title="Go back to previous view"
+                  aria-label="Go back"
+                  className="inline-flex h-9 items-center gap-1 rounded-xl border border-amber-300/55 bg-amber-300/10 px-2.5 text-xs font-bold text-amber-100 hover:bg-amber-300/20 transition"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  Back
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => navigateToTab("studio")}
+                className="flex items-center gap-3 text-left group"
+              >
+                <NeedleBrandEmblem />
+                <div>
+                  <h1 className="text-[17px] font-bold tracking-tight text-white leading-tight">
+                    ZariGlow Studio
+                  </h1>
+                  <p className="text-[11px] font-medium text-slate-300/80">
+                    Embroidery Art &amp; Stitch Atelier
+                  </p>
+                </div>
+              </button>
+            </div>
 
             {/* Minimal Centered Navigation Links (including dedicated Pattern Designs Only tab!) */}
             <nav className="flex flex-wrap items-center gap-4 sm:gap-6">
@@ -640,7 +896,7 @@ export default function HomePage() {
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setActiveTab(tab.id)}
+                    onClick={() => navigateToTab(tab.id)}
                     className={`inline-flex items-center gap-2 text-[13px] transition ${
                       active
                         ? "font-bold text-white"
@@ -662,7 +918,7 @@ export default function HomePage() {
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => setActiveTab("lookbook")}
+                onClick={() => navigateToTab("lookbook")}
                 title="My Saved Lookbook & Sew-Along Tracker"
                 className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/[0.05] text-slate-200 hover:border-amber-300/60 hover:text-amber-200 transition"
               >
@@ -726,7 +982,7 @@ export default function HomePage() {
                 showToast("Generated 4 fresh embroidery variations on your blank garment!");
               }}
               onInspectOption={(opt) =>
-                setInspectorContext({
+                openInspector({
                   option: opt,
                   garmentId,
                   placementId,
@@ -735,7 +991,7 @@ export default function HomePage() {
                 })
               }
               onSaveOption={(opt) => handleSaveToLookbook(opt)}
-              onOpenStitchVideo={(sid) => setActiveVideoStitchId(sid)}
+              onOpenStitchVideo={openStitchVideo}
               geminiApiKey={geminiApiKey}
               onSaveGeminiKey={(key) => {
                 setGeminiApiKey(key);
@@ -754,8 +1010,9 @@ export default function HomePage() {
               }}
               selectedPatternId={selectedPatternId}
               onSelectPattern={handleSelectSidebarPattern}
-              onOpenPatternsTab={() => setActiveTab("patterns")}
+              onOpenPatternsTab={() => navigateToTab("patterns")}
               onApplyAiResult={handleApplyAiResult}
+              oneHandedMode={oneHandedMode}
             />
           )}
 
@@ -766,7 +1023,7 @@ export default function HomePage() {
               onUploadPatternFile={handleUploadCustomPattern}
               onTryPatternOnGarment={handleTryPatternOnGarment}
               onInspectPattern={(pattern, opt) =>
-                setInspectorContext({
+                openInspector({
                   option: opt,
                   garmentId: "dress",
                   placementId: "dress-full-front",
@@ -774,7 +1031,7 @@ export default function HomePage() {
                   customPhotoDataUrl: null,
                 })
               }
-              onOpenStitchVideo={(sid) => setActiveVideoStitchId(sid)}
+              onOpenStitchVideo={openStitchVideo}
             />
           )}
 
@@ -791,7 +1048,8 @@ export default function HomePage() {
                 setPaletteId(nextPaletteId);
                 setOptionPaletteOverrides({});
               }}
-              onOpenStitchVideo={(sid) => setActiveVideoStitchId(sid)}
+              onOpenStitchVideo={openStitchVideo}
+              oneHandedMode={oneHandedMode}
             />
           )}
 
@@ -799,7 +1057,7 @@ export default function HomePage() {
             <CuratedGalleryView
               onRemixInStudio={handleRemixCurated}
               onInspectCuratedOption={(design, opt) =>
-                setInspectorContext({
+                openInspector({
                   option: opt,
                   garmentId: design.garmentId,
                   placementId: design.placementId,
@@ -807,7 +1065,7 @@ export default function HomePage() {
                   customPhotoDataUrl: null,
                 })
               }
-              onOpenStitchVideo={(sid) => setActiveVideoStitchId(sid)}
+              onOpenStitchVideo={openStitchVideo}
             />
           )}
 
@@ -815,7 +1073,7 @@ export default function HomePage() {
             <StitchLibraryView
               selectedStitchIds={selectedStitchIds}
               customVideos={customVideos}
-              onOpenStitchVideo={(sid) => setActiveVideoStitchId(sid)}
+              onOpenStitchVideo={openStitchVideo}
               onAddStitchToStudio={handleAddStitchFromLibrary}
             />
           )}
@@ -825,7 +1083,7 @@ export default function HomePage() {
               items={lookbook}
               onToggleLayerComplete={handleToggleLayerComplete}
               onInspectSavedItem={(item) =>
-                setInspectorContext({
+                openInspector({
                   option: item.option,
                   garmentId: item.garmentId,
                   placementId: item.placementId,
@@ -835,19 +1093,124 @@ export default function HomePage() {
                 })
               }
               onDeleteItem={handleDeleteLookbookItem}
-              onOpenStitchVideo={(sid) => setActiveVideoStitchId(sid)}
+              onOpenStitchVideo={openStitchVideo}
               onExportBackup={handleExportBackup}
               onImportBackup={handleImportBackup}
-              onGoToStudio={() => setActiveTab("studio")}
+              onGoToStudio={() => navigateToTab("studio")}
             />
           )}
         </main>
 
         {/* SUBTLE FOOTER */}
-        <footer className="pt-2 pb-4 text-center text-[11px] text-slate-400/80 no-print">
+        <footer className="hidden lg:block pt-2 pb-4 text-center text-[11px] text-slate-400/80 no-print">
           ZariGlow Studio · Bespoke Zari &amp; Thread Embroidery Atelier · 18 Verified Stitch Videos &amp; Live Needle Guides
         </footer>
       </div>
+
+      {/* ONE-HANDED FLOATING THUMB QUICK-ACTION BAR (Mobile only when One-Handed Mode is active!) */}
+      {isOneHanded && (
+        <div
+          className={`lg:hidden fixed bottom-[76px] z-30 flex items-center gap-1.5 rounded-2xl border border-amber-300/75 bg-[#1b1830]/95 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.6)] backdrop-blur-xl no-print ${
+            oneHandedMode === "left"
+              ? "left-3 flex-row"
+              : "right-3 flex-row-reverse"
+          }`}
+        >
+          <button
+            type="button"
+            onClick={handleGoBack}
+            disabled={!canGoBack}
+            aria-label="Thumb Back button"
+            className="inline-flex h-10 items-center gap-1 rounded-xl border border-amber-300/70 bg-amber-300/20 px-3 text-xs font-bold text-amber-100 disabled:opacity-40 active:scale-95 transition"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setOneHandedMode((curr) => (curr === "right" ? "left" : "right"))
+            }
+            aria-label="Switch thumb side"
+            title="Switch Right / Left Hand"
+            className="inline-flex h-10 items-center gap-1 rounded-xl border border-teal-300/60 bg-teal-400/15 px-2.5 text-[11px] font-bold text-teal-100 active:scale-95 transition"
+          >
+            <Hand className="w-3.5 h-3.5" />
+            {oneHandedMode === "right" ? "L ↔ R" : "R ↔ L"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== "undefined") {
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }
+            }}
+            aria-label="Scroll to top"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-slate-100 active:scale-95 transition"
+          >
+            <ArrowUp className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setOneHandedMode("off")}
+            aria-label="Exit One-Handed Mode"
+            title="Turn off One-Handed Mode"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-slate-300 hover:text-white active:scale-95 transition"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* NATIVE MOBILE FIXED BOTTOM NAVIGATION DOCK (All 6 tabs right in the lower thumb zone!) */}
+      <nav
+        aria-label="Mobile bottom navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 mobile-bottom-nav px-1.5 pt-2 no-print"
+      >
+        <div
+          className={`mx-auto grid max-w-md grid-cols-6 gap-0.5 ${
+            oneHandedMode === "right"
+              ? "ml-auto mr-0"
+              : oneHandedMode === "left"
+              ? "mr-auto ml-0"
+              : ""
+          }`}
+        >
+          {mobileTabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => navigateToTab(tab.id)}
+                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 min-h-[50px] transition active:scale-95 ${
+                  active
+                    ? "bg-amber-300/18 text-amber-200 shadow-[inset_0_0_0_1px_rgba(245,208,97,0.55)]"
+                    : "text-slate-300/80 hover:text-white"
+                }`}
+              >
+                <Icon
+                  className={`w-[18px] h-[18px] ${
+                    active ? "text-amber-300" : "text-slate-400"
+                  }`}
+                />
+                <span className="text-[10px] font-semibold leading-none tracking-tight">
+                  {tab.shortLabel}
+                </span>
+                {tab.badge && (
+                  <span className="absolute top-1 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-extrabold text-[#140e04]">
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       {/* Artwork Inspector Modal */}
       {inspectorContext && (
@@ -894,7 +1257,7 @@ export default function HomePage() {
               );
             }
           }}
-          onOpenStitchVideo={(sid) => setActiveVideoStitchId(sid)}
+          onOpenStitchVideo={openStitchVideo}
           onChangePalette={(optId, nextPaletteId) => {
             setOptionPaletteOverrides((prev) => ({
               ...prev,
@@ -916,6 +1279,7 @@ export default function HomePage() {
               );
             }
           }}
+          oneHandedMode={oneHandedMode}
           onClose={() => setInspectorContext(null)}
         />
       )}
@@ -942,13 +1306,18 @@ export default function HomePage() {
             );
           }}
           onAddStitchToStudio={handleAddStitchFromLibrary}
+          oneHandedMode={oneHandedMode}
           onClose={() => setActiveVideoStitchId(null)}
         />
       )}
 
-      {/* Floating Toast Notification */}
+      {/* Floating Toast Notification (positioned cleanly above mobile bottom nav!) */}
       {toastMessage && (
-        <div className="fixed bottom-5 right-5 z-50 rounded-xl border border-amber-300/70 bg-[#1c1a30]/95 px-4 py-2.5 text-xs font-bold text-amber-100 shadow-2xl backdrop-blur-md no-print">
+        <div
+          className={`fixed left-3 right-3 sm:left-auto sm:right-5 z-50 rounded-xl border border-amber-300/70 bg-[#1c1a30]/95 px-4 py-2.5 text-xs font-bold text-amber-100 shadow-2xl backdrop-blur-md no-print ${
+            isOneHanded ? "bottom-36 lg:bottom-5" : "bottom-24 lg:bottom-5"
+          }`}
+        >
           ✦ {toastMessage}
         </div>
       )}

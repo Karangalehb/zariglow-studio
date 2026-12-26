@@ -209,3 +209,5 @@ export type ActiveTab =
   | "gallery"
   | "library"
   | "lookbook";
+
+export type OneHandedMode = "off" | "right" | "left";

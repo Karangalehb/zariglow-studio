@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import {
+  ArrowLeft,
   Bookmark,
   Check,
   CheckCircle2,
@@ -23,6 +24,7 @@ import { getGarmentById } from "@/data/garments";
 import { rethreadOptionPalette } from "@/lib/embroideryEngine";
 import {
   EmbroideryOption,
+  OneHandedMode,
   PhotoPlacementTransform,
 } from "@/types/embroidery";
 import { EmbroideryArtworkSvg } from "@/components/EmbroideryArtworkSvg";
@@ -49,6 +51,7 @@ interface ArtworkInspectorModalProps {
   onSaveToLookbook: (optionToSave: EmbroideryOption) => void;
   onOpenStitchVideo: (stitchId: string) => void;
   onChangePalette?: (optionId: string, newPaletteId: string) => void;
+  oneHandedMode?: OneHandedMode;
   onClose: () => void;
 }
 
@@ -68,6 +71,7 @@ export const ArtworkInspectorModal: React.FC<ArtworkInspectorModalProps> = ({
   onSaveToLookbook,
   onOpenStitchVideo,
   onChangePalette,
+  oneHandedMode = "off",
   onClose,
 }) => {
   const [viewMode, setViewMode] = useState<"garment" | "closeup" | "transfer">(
@@ -232,14 +236,43 @@ export const ArtworkInspectorModal: React.FC<ArtworkInspectorModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-3 sm:p-5 backdrop-blur-md"
+      className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/80 p-0 sm:p-5 backdrop-blur-md"
       onClick={onClose}
     >
       <div
-        className="atelier-card-vibrant relative max-h-[94vh] w-full max-w-6xl overflow-y-auto rounded-2xl p-5 sm:p-7"
+        className="atelier-card-vibrant relative max-h-[92dvh] sm:max-h-[94vh] w-full max-w-6xl overflow-y-auto rounded-t-3xl sm:rounded-2xl p-4 sm:p-7 pb-0 sm:pb-7"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="silk-shimmer-bar absolute top-0 left-0 right-0 h-1.5 rounded-t-3xl no-print" />
+
+        {/* Mobile Bottom-Sheet Drag Handle + Prominent Back Bar */}
+        <div className="sm:hidden flex items-center justify-between gap-2 pb-2.5 mb-2 border-b border-white/10 no-print">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Back from artwork inspector"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-amber-300/65 bg-amber-300/15 px-3 text-xs font-bold text-amber-100 active:scale-95 transition"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back
+          </button>
+          <div className="h-1 w-10 rounded-full bg-amber-300/40" />
+          <button
+            type="button"
+            onClick={handleSave}
+            className="btn-generate-zari inline-flex h-10 items-center gap-1 rounded-xl px-3 text-xs font-bold text-[#140d1d] active:scale-95 transition"
+          >
+            {justSaved || isSaved ? (
+              <>
+                <Check className="w-3.5 h-3.5" /> Saved
+              </>
+            ) : (
+              <>
+                <Bookmark className="w-3.5 h-3.5" /> Save
+              </>
+            )}
+          </button>
+        </div>
 
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-4 pt-1">
@@ -256,15 +289,24 @@ export const ArtworkInspectorModal: React.FC<ArtworkInspectorModalProps> = ({
                 {activeOption.difficulty}
               </span>
             </div>
-            <h2 className="font-display mt-2 text-2xl sm:text-3xl font-bold text-white">
+            <h2 className="font-display mt-2 text-xl sm:text-3xl font-bold text-white">
               {activeOption.title}
             </h2>
-            <p className="mt-1 max-w-2xl text-sm text-purple-200/85">
+            <p className="mt-1 max-w-2xl text-xs sm:text-sm text-purple-200/85">
               {activeOption.description}
             </p>
           </div>
 
-          <div className="flex items-center gap-2 no-print">
+          <div className="hidden sm:flex items-center gap-2 no-print">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Back from artwork inspector"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/55 bg-amber-300/10 px-3 py-2 text-xs font-bold text-amber-100 hover:bg-amber-300/20 transition"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Back
+            </button>
             <button
               type="button"
               onClick={handleSave}
@@ -759,6 +801,37 @@ export const ArtworkInspectorModal: React.FC<ArtworkInspectorModalProps> = ({
               </div>
             )}
           </div>
+        </div>
+
+        {/* Sticky Mobile Thumb-Zone Back + Primary Action Footer (Handedness-aware!) */}
+        <div
+          className={`sm:hidden sticky bottom-0 -mx-4 mt-5 flex items-center gap-2 border-t border-amber-300/45 bg-[#19162d]/95 px-4 pt-3 pb-safe backdrop-blur-xl no-print ${
+            oneHandedMode === "left" ? "flex-row" : "flex-row-reverse"
+          }`}
+        >
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-amber-300/70 bg-amber-300/15 px-4 text-xs font-bold text-amber-100 active:scale-95 transition"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back
+          </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            className="btn-generate-zari flex-1 inline-flex h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold text-[#140d1d] active:scale-95 transition"
+          >
+            {justSaved || isSaved ? (
+              <>
+                <Check className="w-4 h-4" /> Saved in Lookbook
+              </>
+            ) : (
+              <>
+                <Bookmark className="w-4 h-4" /> Save &amp; Track Sew-Along
+              </>
+            )}
+          </button>
         </div>
       </div>
     </div>

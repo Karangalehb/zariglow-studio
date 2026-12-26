@@ -10,6 +10,7 @@ import {
   Search,
   Shirt,
   Shuffle,
+  SlidersHorizontal,
   Sparkles,
   Upload,
   X,
@@ -77,6 +78,7 @@ export const PatternDesignsView: React.FC<PatternDesignsViewProps> = ({
   const [searchQuery, setSearchQuery] = useState("");
   const [previewPaletteId, setPreviewPaletteId] = useState<string>("auto");
   const [page, setPage] = useState(1);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [hoveredByPattern, setHoveredByPattern] = useState<
     Record<string, string | null>
   >({});
@@ -171,24 +173,23 @@ export const PatternDesignsView: React.FC<PatternDesignsViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Option C Frosted Glass Offline Pattern Vault Header */}
-      <section className="atelier-hero-glass rounded-2xl px-5 py-5 sm:px-6 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+      <section className="atelier-hero-glass rounded-2xl px-4 py-4 sm:px-6 sm:py-5 space-y-3.5 lg:space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 lg:gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2 mb-1.5">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-300/60 bg-teal-400/15 px-3 py-0.5 text-[11px] font-bold text-teal-200">
                 <HardDrive className="w-3 h-3" />
-                100% Offline Reference Vault ·{" "}
-                {allPatterns.length.toLocaleString()} Unique Original Designs
+                {allPatterns.length.toLocaleString()} Offline Designs
               </span>
               {onUploadPatternFile && (
                 <>
                   <button
                     type="button"
                     onClick={() => uploadInputRef.current?.click()}
-                    className="btn-apply-mint inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-[11px] font-bold hover:brightness-105 transition"
+                    className="btn-apply-mint inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold hover:brightness-105 transition"
                   >
                     <Upload className="w-3 h-3" />
-                    Upload Custom Pattern
+                    Upload Pattern
                   </button>
                   <input
                     ref={uploadInputRef}
@@ -206,53 +207,70 @@ export const PatternDesignsView: React.FC<PatternDesignsViewProps> = ({
               <button
                 type="button"
                 onClick={handleSurpriseMe}
-                className="inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-amber-300/15 px-3 py-0.5 text-[11px] font-bold text-amber-100 hover:bg-amber-300/25 transition"
+                className="inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-amber-300/15 px-3 py-1 text-[11px] font-bold text-amber-100 hover:bg-amber-300/25 transition"
               >
                 <Shuffle className="w-3 h-3" />
-                Surprise Me on Dress
+                Surprise Me
               </button>
             </div>
-            <h2 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight">
+            <h2 className="font-display text-xl sm:text-[28px] font-bold tracking-tight">
               <span className="zari-gradient-text">
                 Pure Embroidery Pattern Designs
               </span>
             </h2>
-            <p className="mt-1 text-xs sm:text-sm text-slate-300/85 max-w-2xl">
+            <p className="hidden sm:block mt-1 text-xs sm:text-sm text-slate-300/85 max-w-2xl">
               Explore {PATTERN_DESIGNS.length.toLocaleString()} unique, non-repetitive embroidery designs stored offline inside ZariGlow — including 216 hand-sketched ink line-art patterns, global cultural art (Indian bridal, Japanese crane &amp; wave, Mexican Otomi, Art Deco, Cottagecore), and 1,020 multi-style couture compositions.
             </p>
           </div>
 
-          {/* Search + Live Thread Color Switcher */}
+          {/* Search + Mobile Filter Toggle + Live Thread Color Switcher */}
           <div className="flex flex-col sm:items-end gap-2 w-full sm:w-auto">
-            <div className="relative w-full sm:w-76">
-              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-amber-300" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search 1,084 designs (sketched, elephant, crane, luna, #500...)"
-                className="w-full rounded-xl border border-amber-300/45 bg-black/30 py-2 pl-9 pr-8 text-xs text-white placeholder:text-slate-400 focus:border-amber-300 focus:outline-none"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery("")}
-                  aria-label="Clear pattern search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="relative flex-1 sm:w-76">
+                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-amber-300" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search 1,085 designs (panda, lotus, sketched...)"
+                  className="w-full rounded-xl border border-amber-300/45 bg-black/30 py-2.5 pl-9 pr-8 text-xs text-white placeholder:text-slate-400 focus:border-amber-300 focus:outline-none"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Clear pattern search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen((v) => !v)}
+                className={`lg:hidden inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition active:scale-95 ${
+                  mobileFiltersOpen ||
+                  sourceFilter !== "all" ||
+                  categoryFilter !== "all"
+                    ? "border-amber-300 bg-amber-300/20 text-amber-100"
+                    : "border-white/15 bg-white/[0.06] text-slate-200"
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-amber-300" />
+                Filters
+              </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-amber-300/35 bg-black/30 px-3 py-1.5">
-              <span className="text-[11px] font-semibold text-amber-200 mr-0.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar rounded-xl border border-amber-300/35 bg-black/30 px-3 py-1.5 max-w-full">
+              <span className="shrink-0 text-[11px] font-semibold text-amber-200 mr-0.5">
                 Threads:
               </span>
               <button
                 type="button"
                 onClick={() => setPreviewPaletteId("auto")}
-                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold transition ${
+                className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold transition ${
                   previewPaletteId === "auto"
                     ? "bg-amber-300 text-[#151120]"
                     : "bg-white/[0.06] text-slate-200 hover:bg-white/15"
@@ -266,7 +284,7 @@ export const PatternDesignsView: React.FC<PatternDesignsViewProps> = ({
                   type="button"
                   title={`Recolor all patterns: ${pal.name}`}
                   onClick={() => setPreviewPaletteId(pal.id)}
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition ${
+                  className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-medium transition ${
                     previewPaletteId === pal.id
                       ? "border border-amber-300 bg-white/15 text-amber-100"
                       : "border border-white/12 bg-white/[0.04] text-slate-300 hover:border-amber-300/50"
@@ -286,35 +304,40 @@ export const PatternDesignsView: React.FC<PatternDesignsViewProps> = ({
           </div>
         </div>
 
-        {/* Row 1: 5 Reference Inspiration Collections */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/10">
-          <span className="text-[11px] font-semibold text-slate-400 mr-1">
-            Style Collection:
-          </span>
-          {SOURCE_TABS.map((tab) => {
-            const active = sourceFilter === tab.id;
-            const count = sourceCounts[tab.id] ?? 0;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setSourceFilter(tab.id)}
-                className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
-                  active
-                    ? "btn-apply-mint"
-                    : "border border-white/12 bg-white/[0.05] text-slate-200 hover:border-amber-300/60 hover:text-amber-100"
-                }`}
-              >
-                {tab.label} ({count.toLocaleString()})
-              </button>
-            );
-          })}
-        </div>
+        {/* Collapsible on Mobile, Always Open on Desktop: Collections & Themes */}
+        <div
+          className={`space-y-3 pt-2 border-t border-white/10 ${
+            mobileFiltersOpen ? "block" : "hidden lg:block"
+          }`}
+        >
+          {/* Row 1: Reference Inspiration Collections */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar lg:flex-wrap pb-0.5">
+            <span className="shrink-0 text-[11px] font-semibold text-slate-400 mr-1">
+              Style:
+            </span>
+            {SOURCE_TABS.map((tab) => {
+              const active = sourceFilter === tab.id;
+              const count = sourceCounts[tab.id] ?? 0;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSourceFilter(tab.id)}
+                  className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
+                    active
+                      ? "btn-apply-mint"
+                      : "border border-white/12 bg-white/[0.05] text-slate-200 hover:border-amber-300/60 hover:text-amber-100"
+                  }`}
+                >
+                  {tab.label} ({count.toLocaleString()})
+                </button>
+              );
+            })}
+          </div>
 
-        {/* Row 2: Subject Categories + Page Status */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-slate-400 mr-1">
+          {/* Row 2: Subject Categories */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar lg:flex-wrap pb-0.5">
+            <span className="shrink-0 text-[11px] font-semibold text-slate-400 mr-1">
               Theme:
             </span>
             {CATEGORY_TABS.map((tab) => {
@@ -324,7 +347,7 @@ export const PatternDesignsView: React.FC<PatternDesignsViewProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setCategoryFilter(tab.id)}
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition ${
+                  className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
                     active
                       ? "bg-amber-300/90 text-[#151120]"
                       : "border border-white/12 bg-white/[0.04] text-slate-300 hover:border-amber-300/50 hover:text-white"
@@ -335,11 +358,17 @@ export const PatternDesignsView: React.FC<PatternDesignsViewProps> = ({
               );
             })}
           </div>
-          <span className="text-xs font-semibold text-amber-200">
+        </div>
+
+        {/* Status Line */}
+        <div className="flex items-center justify-between text-[11px] font-semibold text-amber-200">
+          <span>
             Showing {(safePage - 1) * PAGE_SIZE + (pageItems.length > 0 ? 1 : 0)}
             –{(safePage - 1) * PAGE_SIZE + pageItems.length} of{" "}
-            {filteredPatterns.length.toLocaleString()} offline patterns · Page{" "}
-            {safePage}/{totalPages}
+            {filteredPatterns.length.toLocaleString()} patterns
+          </span>
+          <span>
+            Page {safePage}/{totalPages}
           </span>
         </div>
       </section>
@@ -482,7 +511,7 @@ export const PatternDesignsView: React.FC<PatternDesignsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onTryPatternOnGarment(pattern, "dress")}
-                      className="btn-apply-mint flex-1 inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold hover:brightness-105 transition"
+                      className="btn-apply-mint flex-1 inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 min-h-[38px] text-xs font-bold hover:brightness-105 active:scale-95 transition"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       Try on Dress
@@ -490,7 +519,7 @@ export const PatternDesignsView: React.FC<PatternDesignsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onTryPatternOnGarment(pattern, "kurta")}
-                      className="inline-flex items-center justify-center gap-1 rounded-full border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-slate-100 hover:border-amber-300/60 hover:bg-white/10 transition"
+                      className="inline-flex items-center justify-center gap-1 rounded-full border border-white/15 bg-white/[0.05] px-3 py-2 min-h-[38px] text-xs font-semibold text-slate-100 hover:border-amber-300/60 hover:bg-white/10 active:scale-95 transition"
                     >
                       <Shirt className="w-3.5 h-3.5 text-amber-300" />
                       On Kurta
@@ -499,9 +528,9 @@ export const PatternDesignsView: React.FC<PatternDesignsViewProps> = ({
                       type="button"
                       onClick={() => onInspectPattern(pattern, classicOption)}
                       title="Open B&W Tracing Pattern & Stitch Breakdown"
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-slate-200 hover:border-amber-300/65 hover:text-amber-200 transition"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-slate-200 hover:border-amber-300/65 hover:text-amber-200 active:scale-95 transition"
                     >
-                      <Eye className="w-3.5 h-3.5" />
+                      <Eye className="w-4 h-4" />
                     </button>
                   </div>
                 </article>

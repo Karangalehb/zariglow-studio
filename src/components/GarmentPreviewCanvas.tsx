@@ -849,8 +849,8 @@ export const GarmentPreviewCanvas: React.FC<GarmentPreviewCanvasProps> = ({
           className={`absolute transition-shadow ${
             interactivePhoto
               ? dragging
-                ? "cursor-grabbing ring-2 ring-amber-300 rounded-2xl bg-black/15"
-                : "cursor-grab hover:ring-2 hover:ring-amber-300/80 rounded-2xl"
+                ? "touch-none cursor-grabbing ring-2 ring-amber-300 rounded-2xl bg-black/15"
+                : "touch-none cursor-grab hover:ring-2 hover:ring-amber-300/80 rounded-2xl"
               : ""
           }`}
         >
@@ -939,8 +939,8 @@ export const GarmentPreviewCanvas: React.FC<GarmentPreviewCanvasProps> = ({
         className={`absolute flex items-center justify-center transition-shadow ${
           canDragOnGarment
             ? dragging
-              ? "cursor-grabbing ring-2 ring-amber-300/90 rounded-2xl bg-black/10 z-10"
-              : "cursor-grab hover:ring-1 hover:ring-amber-300/55 rounded-2xl z-10"
+              ? "touch-none cursor-grabbing ring-2 ring-amber-300/90 rounded-2xl bg-black/10 z-10"
+              : "touch-none cursor-grab hover:ring-1 hover:ring-amber-300/55 rounded-2xl z-10"
             : ""
         }`}
       >
@@ -983,8 +983,8 @@ export const GarmentPreviewCanvas: React.FC<GarmentPreviewCanvasProps> = ({
       )}
 
       {canDragOnGarment && !hoveredStitchDef && !compact && (
-        <div className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 whitespace-nowrap rounded-full border border-amber-300/45 bg-[#141126]/80 px-3 py-1 text-[10px] font-medium text-amber-100/90 backdrop-blur-md">
-          Drag embroidery anywhere on garment · Click any stitch for video
+        <div className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 z-20 max-w-[92%] truncate rounded-full border border-amber-300/45 bg-[#141126]/80 px-3 py-1 text-[10px] font-medium text-amber-100/90 backdrop-blur-md">
+          Drag embroidery · Tap any stitch for video
         </div>
       )}
 

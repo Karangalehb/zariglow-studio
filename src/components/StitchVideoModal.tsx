@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import {
+  ArrowLeft,
   Check,
   ExternalLink,
   Link2,
@@ -10,7 +11,7 @@ import {
   X,
   Youtube,
 } from "lucide-react";
-import { StitchDefinition } from "@/types/embroidery";
+import { OneHandedMode, StitchDefinition } from "@/types/embroidery";
 import { extractYouTubeVideoId } from "@/lib/storage";
 import { AnimatedStitchGuide } from "@/components/AnimatedStitchGuide";
 
@@ -19,6 +20,7 @@ interface StitchVideoModalProps {
   customVideoUrl?: string;
   onSaveCustomVideo: (stitchId: string, url: string) => void;
   onAddStitchToStudio?: (stitchId: string) => void;
+  oneHandedMode?: OneHandedMode;
   onClose: () => void;
 }
 
@@ -27,6 +29,7 @@ export const StitchVideoModal: React.FC<StitchVideoModalProps> = ({
   customVideoUrl = "",
   onSaveCustomVideo,
   onAddStitchToStudio,
+  oneHandedMode = "off",
   onClose,
 }) => {
   const [urlInput, setUrlInput] = useState(customVideoUrl);
@@ -57,15 +60,38 @@ export const StitchVideoModal: React.FC<StitchVideoModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 p-0 sm:p-4 backdrop-blur-md"
       onClick={onClose}
     >
       <div
-        className="atelier-card-vibrant relative max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl p-5 sm:p-7"
+        className="atelier-card-vibrant relative max-h-[92dvh] sm:max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-t-3xl sm:rounded-2xl p-4 sm:p-7 pb-0 sm:pb-7"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top colorful silk ribbon */}
         <div className="silk-shimmer-bar absolute top-0 left-0 right-0 h-1.5 rounded-t-3xl" />
+
+        {/* Mobile Bottom-Sheet Back Header */}
+        <div className="sm:hidden flex items-center justify-between gap-2 pb-2.5 mb-2 border-b border-white/10">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Back from stitch tutorial"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-amber-300/65 bg-amber-300/15 px-3 text-xs font-bold text-amber-100 active:scale-95 transition"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back
+          </button>
+          <div className="h-1 w-10 rounded-full bg-amber-300/40" />
+          <a
+            href={directWatchUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-10 items-center gap-1 rounded-xl border border-amber-400/55 bg-red-500/20 px-3 text-xs font-semibold text-red-100"
+          >
+            <Youtube className="w-3.5 h-3.5" />
+            YouTube
+          </a>
+        </div>
 
         <div className="flex items-start justify-between gap-4 pt-1">
           <div>
@@ -84,10 +110,10 @@ export const StitchVideoModal: React.FC<StitchVideoModalProps> = ({
                 {stitch.recommendedStrands}
               </span>
             </div>
-            <h2 className="font-display mt-2 text-2xl sm:text-3xl font-bold text-white">
+            <h2 className="font-display mt-2 text-xl sm:text-3xl font-bold text-white">
               {stitch.displayName}
             </h2>
-            <p className="mt-1 text-sm text-purple-200/85">
+            <p className="mt-1 text-xs sm:text-sm text-purple-200/85">
               Traditional name:{" "}
               <span className="font-semibold text-amber-200">
                 {stitch.traditionalName}
@@ -95,14 +121,25 @@ export const StitchVideoModal: React.FC<StitchVideoModalProps> = ({
               · Best for: {stitch.bestFor}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close stitch tutorial"
-            className="rounded-xl border border-amber-400/50 bg-white/10 p-2 text-white hover:bg-white/20 hover:border-amber-300 transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="hidden sm:flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Back from stitch tutorial"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/55 bg-amber-300/10 px-3 py-2 text-xs font-bold text-amber-100 hover:bg-amber-300/20 transition"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Back
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close stitch tutorial"
+              className="rounded-xl border border-amber-400/50 bg-white/10 p-2 text-white hover:bg-white/20 hover:border-amber-300 transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -246,6 +283,35 @@ export const StitchVideoModal: React.FC<StitchVideoModalProps> = ({
               )}
             </div>
           </div>
+        </div>
+
+        {/* Sticky Mobile Thumb-Zone Back + Action Footer (Handedness-aware!) */}
+        <div
+          className={`sm:hidden sticky bottom-0 -mx-4 mt-5 flex items-center gap-2 border-t border-amber-300/45 bg-[#19162d]/95 px-4 pt-3 pb-safe backdrop-blur-xl ${
+            oneHandedMode === "left" ? "flex-row" : "flex-row-reverse"
+          }`}
+        >
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-amber-300/70 bg-amber-300/15 px-4 text-xs font-bold text-amber-100 active:scale-95 transition"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back
+          </button>
+          {onAddStitchToStudio && (
+            <button
+              type="button"
+              onClick={() => {
+                onAddStitchToStudio(stitch.id);
+                onClose();
+              }}
+              className="btn-generate-zari flex-1 inline-flex h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold text-[#140d1d] active:scale-95 transition"
+            >
+              <Sparkles className="w-4 h-4" />
+              Use in Atelier
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -43,15 +43,15 @@ export const StitchLibraryView: React.FC<StitchLibraryViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Frosted Option C Tab Banner */}
-      <section className="atelier-hero-glass rounded-2xl px-6 py-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      <section className="atelier-hero-glass rounded-2xl px-4 py-4 sm:px-6 sm:py-5 space-y-3.5 sm:space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
           <div>
-            <h2 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight">
+            <h2 className="font-display text-xl sm:text-[28px] font-bold tracking-tight">
               <span className="zari-gradient-text">
                 18 Stitch Videos &amp; Live Needle Guides
               </span>
             </h2>
-            <p className="mt-1 text-xs sm:text-sm text-slate-300/85 max-w-2xl">
+            <p className="hidden sm:block mt-1 text-xs sm:text-sm text-slate-300/85 max-w-2xl">
               Search by English or traditional name (Shisha, Kantha, Bharwa, Zardozi, Dusuti), watch verified YouTube tutorials, or step through the live 60fps moving-needle animation.
             </p>
           </div>
@@ -67,7 +67,7 @@ export const StitchLibraryView: React.FC<StitchLibraryViewProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar sm:flex-wrap pb-0.5">
           {(
             ["all", "floral", "traditional", "border", "outline", "fill"] as const
           ).map((cat) => (
@@ -75,7 +75,7 @@ export const StitchLibraryView: React.FC<StitchLibraryViewProps> = ({
               key={cat}
               type="button"
               onClick={() => setCategory(cat)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-bold capitalize transition ${
+              className={`shrink-0 rounded-full px-3.5 py-2 sm:py-1.5 text-xs font-bold capitalize transition active:scale-95 ${
                 category === cat
                   ? "btn-apply-mint"
                   : "border border-white/15 bg-white/[0.05] text-slate-200 hover:border-amber-300/50"
@@ -140,7 +140,7 @@ export const StitchLibraryView: React.FC<StitchLibraryViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenStitchVideo(s.id)}
-                  className="btn-apply-mint flex-1 inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold hover:brightness-105 transition"
+                  className="btn-apply-mint flex-1 inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 min-h-[38px] text-xs font-bold hover:brightness-105 active:scale-95 transition"
                 >
                   <PlayCircle className="w-3.5 h-3.5" />
                   Watch Video &amp; Guide
@@ -148,7 +148,7 @@ export const StitchLibraryView: React.FC<StitchLibraryViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onAddStitchToStudio(s.id)}
-                  className={`inline-flex items-center justify-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`inline-flex items-center justify-center gap-1 rounded-full border px-3 py-2 min-h-[38px] text-xs font-semibold active:scale-95 transition ${
                     inStudio
                       ? "border-amber-300 bg-teal-400/20 text-teal-200"
                       : "border-white/15 bg-white/[0.05] text-slate-200 hover:border-amber-300/60 hover:bg-white/10"

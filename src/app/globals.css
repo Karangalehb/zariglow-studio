@@ -16,6 +16,7 @@
 html,
 body {
   min-height: 100%;
+  overflow-x: clip;
   background:
     radial-gradient(ellipse 52% 72% at 6% 42%, rgba(155, 58, 134, 0.48) 0%, transparent 68%),
     radial-gradient(ellipse 52% 70% at 95% 36%, rgba(28, 140, 162, 0.42) 0%, transparent 68%),
@@ -24,6 +25,20 @@ body {
   background-attachment: fixed;
   color: #f8fafc;
   font-family: "Plus Jakarta Sans", "Segoe UI", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 1023px) {
+  html,
+  body {
+    background-attachment: scroll;
+  }
+}
+
+button,
+a,
+input[type="range"] {
+  touch-action: manipulation;
 }
 
 .font-display {
@@ -209,5 +224,51 @@ body {
   }
   .no-print {
     display: none !important;
+  }
+}
+
+/* Mobile ergonomics: horizontal pill strips without clunky scrollbars */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Option C Mobile Bottom Navigation Bar */
+.mobile-bottom-nav {
+  background: linear-gradient(
+    90deg,
+    rgba(38, 24, 56, 0.94) 0%,
+    rgba(25, 25, 46, 0.96) 50%,
+    rgba(22, 41, 58, 0.94) 100%
+  );
+  border-top: 1px solid rgba(235, 198, 108, 0.5);
+  box-shadow:
+    0 -10px 30px rgba(5, 4, 16, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(22px);
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+}
+
+.mobile-bottom-nav::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 8px;
+  right: 8px;
+  border-top: 1px dashed rgba(235, 198, 108, 0.42);
+  pointer-events: none;
+}
+
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+/* Larger thumb-friendly sliders on mobile touchscreens */
+@media (max-width: 1023px) {
+  input[type="range"] {
+    height: 1.5rem;
   }
 }

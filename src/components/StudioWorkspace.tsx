@@ -5,10 +5,15 @@ import {
   Bookmark,
   Camera,
   Check,
+  Flower2,
   KeyRound,
+  LayoutGrid,
   Move,
+  Palette,
   PlayCircle,
   RotateCw,
+  Scissors,
+  Shirt,
   Sparkles,
   Trash2,
   Upload,
@@ -20,6 +25,7 @@ import { getPatternDesignById, PATTERN_DESIGNS } from "@/data/patternDesigns";
 import { getStitchById, STITCH_LIBRARY } from "@/data/stitches";
 import {
   EmbroideryOption,
+  OneHandedMode,
   PatternCategory,
   PatternDesignTemplate,
   PhotoPlacementTransform,
@@ -66,6 +72,7 @@ interface StudioWorkspaceProps {
   selectedPatternId: string | null;
   onSelectPattern: (patternId: string | null) => void;
   onOpenPatternsTab: () => void;
+  oneHandedMode?: OneHandedMode;
   onApplyAiResult: (payload: {
     title: string;
     paletteId: string;
@@ -232,8 +239,14 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   selectedPatternId,
   onSelectPattern,
   onOpenPatternsTab,
+  oneHandedMode = "off",
   onApplyAiResult,
 }) => {
+  const [mobileControlTab, setMobileControlTab] = useState<
+    "garment" | "pattern" | "palette" | "stitches" | "ai"
+  >("garment");
+  const [mobileSelectedIdx, setMobileSelectedIdx] = useState<number>(1);
+  const [mobileShowAllGrid, setMobileShowAllGrid] = useState<boolean>(false);
   const [paletteTierFilter, setPaletteTierFilter] = useState<
     "simple" | "vibrant" | "all"
   >("simple");
@@ -339,9 +352,9 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   };
 
   return (
-    <div className="space-y-5">
-      {/* SLEEK FROSTED HERO BANNER + INTEGRATED 1-LINE GEMINI AI PROMPT BAR */}
-      <section className="atelier-hero-glass rounded-2xl px-5 py-4 sm:px-6 sm:py-5 no-print">
+    <div className="space-y-4 lg:space-y-5">
+      {/* SLEEK FROSTED HERO BANNER + INTEGRATED 1-LINE GEMINI AI PROMPT BAR (Desktop top hero; mobile moves AI into thumb deck so live garment is visible immediately!) */}
+      <section className="hidden lg:block atelier-hero-glass rounded-2xl px-5 py-4 sm:px-6 sm:py-5 no-print">
         <div className="text-center">
           <h2 className="font-display text-2xl sm:text-[32px] font-bold tracking-tight leading-tight">
             <span className="zari-gradient-text">
@@ -474,12 +487,131 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
         </div>
       </section>
 
-      {/* MAIN 2-COLUMN ATELIER WORKSPACE (EXACT REFERENCE PROPORTIONS!) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* LEFT UNIFIED STITCHED SIDEBAR: 1. Garment Picker -> 2. Thread Palettes -> 3. Stitches -> 4. Generate Embroidery */}
-        <aside className="lg:col-span-4 xl:col-span-3 atelier-card rounded-2xl p-5 space-y-4">
+      {/* MAIN 2-COLUMN ATELIER WORKSPACE (Desktop: Sidebar Left + 2x2 Grid Right; Mobile: Live Garment FIRST + Thumb-Friendly Tabbed Control Deck below!) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
+        {/* LEFT UNIFIED STITCHED SIDEBAR (Desktop: all sections open; Mobile: compact 5-tab thumb deck right below live garment!) */}
+        <aside className="order-2 lg:order-1 lg:col-span-4 xl:col-span-3 atelier-card rounded-2xl p-4 lg:p-5 space-y-4">
+          {/* MOBILE 5-TAB THUMB CONTROL SWITCHER */}
+          <div className="lg:hidden space-y-2.5">
+            <div className="grid grid-cols-5 gap-1 rounded-xl border border-amber-300/35 bg-black/35 p-1">
+              {(
+                [
+                  { id: "garment", label: "Garment", icon: Shirt },
+                  { id: "pattern", label: "Patterns", icon: Flower2 },
+                  { id: "palette", label: "Colors", icon: Palette },
+                  { id: "stitches", label: "Stitches", icon: Scissors },
+                  { id: "ai", label: "Gemini AI", icon: Sparkles },
+                ] as const
+              ).map((t) => {
+                const Icon = t.icon;
+                const active = mobileControlTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setMobileControlTab(t.id)}
+                    className={`flex flex-col items-center justify-center gap-0.5 rounded-lg py-2 min-h-[46px] text-[10px] font-bold transition active:scale-95 ${
+                      active
+                        ? "btn-apply-mint"
+                        : "text-slate-300 hover:bg-white/10"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span className="leading-none">{t.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Mobile-only Gemini AI Tab Panel */}
+            {mobileControlTab === "ai" && (
+              <div className="space-y-2.5 rounded-xl border border-amber-300/35 bg-black/25 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-200">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Gemini AI Stitch Designer
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowKeyBox((v) => !v)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.06] px-2 py-1 text-[10px] font-semibold text-slate-200"
+                  >
+                    <KeyRound className="w-3 h-3 text-amber-300" />
+                    API Key
+                  </button>
+                </div>
+
+                <input
+                  type="text"
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !aiLoading) {
+                      handleAiGenerate();
+                    }
+                  }}
+                  placeholder="Describe art (e.g., Cute panda, peacock, lotus)..."
+                  className="w-full rounded-xl border border-amber-300/45 bg-black/35 px-3 py-2.5 text-xs text-white placeholder:text-slate-400 focus:border-amber-300 focus:outline-none"
+                />
+
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  {AI_QUICK_PROMPTS.map((chip) => (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      onClick={() => {
+                        setAiPrompt(chip.prompt);
+                        handleAiGenerate(chip.prompt);
+                      }}
+                      disabled={aiLoading}
+                      className="shrink-0 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[11px] font-semibold text-slate-100 active:scale-95"
+                    >
+                      ✦ {chip.label}
+                    </button>
+                  ))}
+                </div>
+
+                {showKeyBox && (
+                  <div className="flex gap-2">
+                    <input
+                      type="password"
+                      value={keyDraft}
+                      onChange={(e) => setKeyDraft(e.target.value)}
+                      placeholder="Optional Gemini key override"
+                      className="flex-1 rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-xs text-white focus:border-amber-300 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSaveGeminiKey(keyDraft);
+                        setShowKeyBox(false);
+                      }}
+                      className="rounded-lg bg-amber-300 px-3 py-2 text-xs font-bold text-[#151120]"
+                    >
+                      Save
+                    </button>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => handleAiGenerate()}
+                  disabled={aiLoading}
+                  className="btn-generate-zari w-full inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 min-h-[44px] text-xs font-bold text-[#140d1d] disabled:opacity-60 transition"
+                >
+                  <Wand2 className={`w-4 h-4 ${aiLoading ? "animate-spin" : ""}`} />
+                  {aiLoading ? "Weaving 4 Options..." : "Generate 4 AI Options"}
+                </button>
+              </div>
+            )}
+          </div>
+
           {/* 1. GARMENT PICKER (Top of sidebar, exact reference!) */}
-          <div className="space-y-2.5">
+          <div
+            className={`space-y-2.5 ${
+              mobileControlTab === "garment" ? "block" : "hidden lg:block"
+            }`}
+          >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-[14px] font-semibold text-white">
                 Garment Picker
@@ -702,7 +834,11 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
           </div>
 
           {/* 1B. EMBROIDERY PATTERN PICKER (1,085+ Offline Designs + Compliant Upload Pattern!) */}
-          <div className="space-y-2">
+          <div
+            className={`space-y-2 ${
+              mobileControlTab === "pattern" ? "block" : "hidden lg:block"
+            }`}
+          >
             <div className="flex items-center justify-between gap-1.5">
               <h3 className="text-[14px] font-semibold text-white">
                 Patterns ({allPatterns.length.toLocaleString()})
@@ -809,7 +945,11 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
           </div>
 
           {/* 2. THREAD PALETTES (Exact Reference Horizontal Rows with 4 Glossy Beads!) */}
-          <div className="space-y-2">
+          <div
+            className={`space-y-2 ${
+              mobileControlTab === "palette" ? "block" : "hidden lg:block"
+            }`}
+          >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-[14px] font-semibold text-white">
                 Thread Palettes
@@ -871,7 +1011,11 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
           </div>
 
           {/* 3. VISIBLE STITCHES SELECTOR (Always visible + video link on every stitch!) */}
-          <div className="space-y-2">
+          <div
+            className={`space-y-2 ${
+              mobileControlTab === "stitches" ? "block" : "hidden lg:block"
+            }`}
+          >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-[14px] font-semibold text-white">
                 Stitches ({selectedStitchIds.length})
@@ -945,16 +1089,86 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
               onRemixSeed();
             }}
             disabled={aiLoading}
-            className="btn-generate-zari w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-[#140d1d] hover:brightness-110 disabled:opacity-60 transition"
+            className={`btn-generate-zari w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-[#140d1d] hover:brightness-110 disabled:opacity-60 transition ${
+              mobileControlTab === "ai" ? "hidden lg:inline-flex" : "inline-flex"
+            }`}
           >
             <Wand2 className={`w-4 h-4 ${aiLoading ? "animate-spin" : ""}`} />
             {aiLoading ? "Generating 4 Options..." : "Generate Embroidery"}
           </button>
         </aside>
 
-        {/* RIGHT SHOWCASE: 2x2 WIDESCREEN STITCHED ARTWORK CARDS */}
-        <section className="lg:col-span-8 xl:col-span-9 grid grid-cols-1 md:grid-cols-2 gap-5">
-          {options.map((opt) => {
+        {/* RIGHT SHOWCASE: Desktop 2x2 Widescreen Cards; Mobile shows Live Garment IMMEDIATELY at top with 4-Option Switcher! */}
+        <section className="order-1 lg:order-2 lg:col-span-8 xl:col-span-9 space-y-3 lg:space-y-0">
+          {/* MOBILE-ONLY 4-OPTION VARIATION SWITCHER + ACTIVE STATUS BAR */}
+          <div className="lg:hidden space-y-2 no-print">
+            <div className="flex items-center gap-1.5">
+              <div className="flex-1 grid grid-cols-4 gap-1 rounded-xl border border-amber-300/40 bg-[#1a182d]/90 p-1 backdrop-blur-md">
+                {["1·Delicate", "2·Classic", "3·Festive", "4·Modern"].map(
+                  (label, idx) => {
+                    const active = !mobileShowAllGrid && mobileSelectedIdx === idx;
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => {
+                          setMobileSelectedIdx(idx);
+                          setMobileShowAllGrid(false);
+                        }}
+                        className={`rounded-lg py-2 min-h-[38px] text-[10px] font-bold transition active:scale-95 ${
+                          active
+                            ? "bg-amber-300 text-[#151120] shadow"
+                            : "text-slate-300 hover:bg-white/10"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  }
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileShowAllGrid((v) => !v)}
+                aria-label="Toggle all 4 options view"
+                className={`inline-flex h-[46px] shrink-0 items-center gap-1 rounded-xl border px-2.5 text-[10px] font-bold transition active:scale-95 ${
+                  mobileShowAllGrid
+                    ? "border-teal-300 bg-teal-400/20 text-teal-100"
+                    : "border-white/15 bg-[#1a182d]/90 text-slate-200"
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5 text-amber-300" />
+                <span>{mobileShowAllGrid ? "1 Card" : "All 4"}</span>
+              </button>
+            </div>
+
+            {(hasActiveAi || activePattern) && (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-300/35 bg-black/30 px-3 py-1.5 text-[11px] text-teal-200">
+                <span className="truncate">
+                  ✦ {hasActiveAi ? "Gemini AI Artwork" : activePattern?.name}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (hasActiveAi && onClearAi) {
+                      setAiBanner(null);
+                      onClearAi();
+                    } else {
+                      onSelectPattern(null);
+                    }
+                  }}
+                  className="shrink-0 rounded-full border border-amber-300/60 bg-amber-300/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-100"
+                >
+                  Reset
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-5">
+          {options.map((opt, idx) => {
+            const hiddenOnMobile =
+              !mobileShowAllGrid && idx !== mobileSelectedIdx;
             const hoveredStitch = hoveredByCard[opt.id] ?? null;
             const isSaved = savedOptionIds.has(opt.id);
             const hasAiArt = Boolean(opt.aiConceptImage || opt.aiConceptSvg);
@@ -967,7 +1181,9 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             return (
               <article
                 key={opt.id}
-                className="atelier-card group flex flex-col rounded-2xl p-4 transition duration-300 hover:shadow-[0_18px_46px_rgba(212,175,55,0.16)]"
+                className={`atelier-card flex-col rounded-2xl p-3.5 sm:p-4 transition duration-300 hover:shadow-[0_18px_46px_rgba(212,175,55,0.16)] ${
+                  hiddenOnMobile ? "hidden lg:flex" : "flex"
+                }`}
               >
                 {/* 16:10 Full Blank Garment + Live Draggable Embroidery Preview */}
                 <div className="relative">
@@ -1023,12 +1239,16 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     )}
                   </h3>
 
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div
+                    className={`flex shrink-0 items-center gap-1.5 ${
+                      oneHandedMode === "left" ? "flex-row-reverse" : ""
+                    }`}
+                  >
                     <button
                       type="button"
                       onClick={() => onSaveOption(opt)}
                       title={isSaved ? "Saved in Lookbook" : "Save to Lookbook"}
-                      className={`flex h-7 w-7 items-center justify-center rounded-full border transition ${
+                      className={`flex h-9 w-9 lg:h-7 lg:w-7 items-center justify-center rounded-full border transition active:scale-95 ${
                         isSaved
                           ? "border-amber-300 bg-amber-300/20 text-amber-200"
                           : "border-white/15 bg-white/[0.05] text-slate-300 hover:border-amber-300/60 hover:text-amber-200"
@@ -1043,7 +1263,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     <button
                       type="button"
                       onClick={() => onInspectOption(opt)}
-                      className="btn-apply-mint rounded-full px-4 py-1 text-xs font-bold hover:brightness-105 transition"
+                      className="btn-apply-mint rounded-full px-4 py-2 lg:py-1 text-xs font-bold hover:brightness-105 active:scale-95 transition"
                     >
                       Apply
                     </button>
@@ -1092,6 +1312,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
               </article>
             );
           })}
+          </div>
         </section>
       </div>
     </div>

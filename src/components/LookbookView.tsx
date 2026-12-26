@@ -54,31 +54,31 @@ export const LookbookView: React.FC<LookbookViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Frosted Option C Tab Banner */}
-      <section className="atelier-hero-glass rounded-2xl px-6 py-5 flex flex-wrap items-center justify-between gap-4">
+      <section className="atelier-hero-glass rounded-2xl px-4 py-4 sm:px-6 sm:py-5 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
         <div>
-          <h2 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight">
+          <h2 className="font-display text-xl sm:text-[28px] font-bold tracking-tight">
             <span className="zari-gradient-text">
               My Lookbook &amp; Sew-Along Tracker ({items.length})
             </span>
           </h2>
-          <p className="mt-1 text-xs sm:text-sm text-slate-300/85 max-w-2xl">
+          <p className="hidden sm:block mt-1 text-xs sm:text-sm text-slate-300/85 max-w-2xl">
             Check off each stitch and thread step as you embroider onto real fabric, jump straight to each stitch&apos;s tutorial video, export patterns, or compare any 2 designs side-by-side.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <button
             type="button"
             onClick={onExportBackup}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/50 bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-amber-100 hover:bg-white/10 hover:border-amber-300 transition"
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300/50 bg-white/[0.06] px-3.5 py-2.5 sm:py-2 text-xs font-semibold text-amber-100 hover:bg-white/10 hover:border-amber-300 active:scale-95 transition"
           >
             <Download className="w-4 h-4 text-amber-300" />
-            Export JSON Backup
+            Export JSON
           </button>
           <button
             type="button"
             onClick={() => importRef.current?.click()}
-            className="btn-apply-mint inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold hover:brightness-105 transition"
+            className="btn-apply-mint flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 sm:py-2 text-xs font-bold hover:brightness-105 active:scale-95 transition"
           >
             <Upload className="w-4 h-4" />
             Import Backup

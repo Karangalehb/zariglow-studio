@@ -52,25 +52,25 @@ export const CuratedGalleryView: React.FC<CuratedGalleryViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Frosted Option C Tab Banner */}
-      <section className="atelier-hero-glass rounded-2xl px-6 py-5 flex flex-wrap items-center justify-between gap-4">
+      <section className="atelier-hero-glass rounded-2xl px-4 py-4 sm:px-6 sm:py-5 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
         <div>
-          <h2 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight">
+          <h2 className="font-display text-xl sm:text-[28px] font-bold tracking-tight">
             <span className="zari-gradient-text">
               Curated Embroidery Designs
             </span>
           </h2>
-          <p className="mt-1 text-xs sm:text-sm text-slate-300/85 max-w-2xl">
+          <p className="hidden sm:block mt-1 text-xs sm:text-sm text-slate-300/85 max-w-2xl">
             Explore ready-made Ethnic &amp; Western clothing collections — switch between all 4 variations directly on each card or remix in your Atelier.
           </p>
         </div>
 
-        <div className="flex items-center gap-1 rounded-xl bg-black/30 p-1 border border-white/15">
+        <div className="flex items-center gap-1 rounded-xl bg-black/30 p-1 border border-white/15 w-full sm:w-auto">
           {(["all", "ethnic", "western"] as const).map((tab) => (
             <button
               key={tab}
               type="button"
               onClick={() => setFilter(tab)}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-bold capitalize transition ${
+              className={`flex-1 sm:flex-none rounded-lg px-3.5 py-2 sm:py-1.5 text-xs font-bold capitalize transition ${
                 filter === tab
                   ? "btn-apply-mint"
                   : "text-slate-300 hover:bg-white/10"
@@ -181,7 +181,7 @@ export const CuratedGalleryView: React.FC<CuratedGalleryViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onInspectCuratedOption(design, activeOpt)}
-                  className="btn-apply-mint flex-1 inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold hover:brightness-105 transition"
+                  className="btn-apply-mint flex-1 inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 min-h-[38px] text-xs font-bold hover:brightness-105 active:scale-95 transition"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   Apply &amp; Export
@@ -189,7 +189,7 @@ export const CuratedGalleryView: React.FC<CuratedGalleryViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onRemixInStudio(design)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1.5 text-xs font-semibold text-slate-100 hover:border-amber-300/60 hover:bg-white/10 transition"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-2 min-h-[38px] text-xs font-semibold text-slate-100 hover:border-amber-300/60 hover:bg-white/10 active:scale-95 transition"
                 >
                   <Wand2 className="w-3.5 h-3.5 text-amber-300" />
                   Remix
