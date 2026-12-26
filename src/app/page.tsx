@@ -151,6 +151,7 @@ export default function HomePage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("studio");
   const [tabHistory, setTabHistory] = useState<ActiveTab[]>([]);
   const [oneHandedMode, setOneHandedMode] = useState<OneHandedMode>("off");
+  const [showScrollTop, setShowScrollTop] = useState(false);
   const [studioMode, setStudioMode] = useState<"compose" | "ai">("compose");
 
   // Studio Design State
@@ -357,6 +358,15 @@ export default function HomePage() {
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, [handleGoBack]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setShowScrollTop(window.scrollY > 220);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const cycleOneHandedMode = () => {
     setOneHandedMode((curr) => {
@@ -1106,6 +1116,28 @@ export default function HomePage() {
           ZariGlow Studio · Bespoke Zari &amp; Thread Embroidery Atelier · 18 Verified Stitch Videos &amp; Live Needle Guides
         </footer>
       </div>
+
+      {/* ALWAYS-AVAILABLE FLOATING SCROLL-TO-TOP BUTTON (Appears smoothly on scroll for 1-tap return to top!) */}
+      {showScrollTop && (
+        <button
+          type="button"
+          onClick={() => {
+            if (typeof window !== "undefined") {
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+          }}
+          aria-label="Scroll back to top"
+          title="Back to top"
+          className={`fixed z-30 items-center justify-center gap-1 rounded-full border border-amber-300/80 bg-[#1b1830]/92 px-3 h-11 text-xs font-bold text-amber-100 shadow-[0_10px_28px_rgba(0,0,0,0.55)] backdrop-blur-xl hover:bg-amber-300 hover:text-[#151120] active:scale-95 transition no-print ${
+            isOneHanded
+              ? "hidden lg:inline-flex bottom-6 right-6"
+              : "inline-flex bottom-[82px] right-3 lg:bottom-6 lg:right-6"
+          }`}
+        >
+          <ArrowUp className="w-4 h-4" />
+          <span>Top</span>
+        </button>
+      )}
 
       {/* ONE-HANDED FLOATING THUMB QUICK-ACTION BAR (Mobile only when One-Handed Mode is active!) */}
       {isOneHanded && (

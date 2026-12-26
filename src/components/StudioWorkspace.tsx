@@ -5,12 +5,16 @@ import {
   Bookmark,
   Camera,
   Check,
+  ChevronDown,
+  ChevronUp,
   Flower2,
   KeyRound,
   LayoutGrid,
+  Minus,
   Move,
   Palette,
   PlayCircle,
+  Plus,
   RotateCw,
   Scissors,
   Shirt,
@@ -247,6 +251,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   >("garment");
   const [mobileSelectedIdx, setMobileSelectedIdx] = useState<number>(1);
   const [mobileShowAllGrid, setMobileShowAllGrid] = useState<boolean>(false);
+  const [mobileShowCardStitches, setMobileShowCardStitches] =
+    useState<boolean>(false);
   const [paletteTierFilter, setPaletteTierFilter] = useState<
     "simple" | "vibrant" | "all"
   >("simple");
@@ -766,11 +772,11 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     </div>
                   </div>
 
-                  {/* Live Drag, Size & Rotate Controls on Blank Garments */}
-                  <div className="rounded-xl border border-amber-300/30 bg-black/25 p-2.5 space-y-1.5">
+                  {/* Live Drag, Size & Rotate Controls on Blank Garments (Desktop sidebar; on mobile these sit DIRECTLY under the live garment preview!) */}
+                  <div className="hidden lg:block rounded-xl border border-amber-300/30 bg-black/25 p-2.5 space-y-1.5">
                     <div className="flex items-center justify-between text-[10px]">
                       <span className="inline-flex items-center gap-1 font-semibold text-amber-200">
-                        <Move className="w-3 h-3" /> Drag on garment to move
+                        <Move className="w-3 h-3" /> Drag or corner ⤢ to resize
                       </span>
                       {(embroideryTransform.dx !== 0 ||
                         embroideryTransform.dy !== 0 ||
@@ -796,8 +802,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                         </span>
                         <input
                           type="range"
-                          min={0.5}
-                          max={1.65}
+                          min={0.35}
+                          max={2.2}
                           step={0.05}
                           value={embroideryTransform.scale}
                           onChange={(e) =>
@@ -1223,21 +1229,188 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   )}
                 </div>
 
+                {/* MOBILE INLINE SIZE & ROTATE BAR DIRECTLY BELOW THE LIVE GARMENT (Never buried at the bottom!) */}
+                <div className="lg:hidden mt-2.5 rounded-xl border border-amber-300/30 bg-black/30 px-3 py-2 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[10px]">
+                    <span className="inline-flex items-center gap-1 font-semibold text-amber-200">
+                      <Move className="w-3 h-3" /> Drag, pinch or grab corner ⤢
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          customPhotoDataUrl
+                            ? onPhotoTransformChange({
+                                ...photoTransform,
+                                scale: Math.max(
+                                  0.35,
+                                  Math.round((photoTransform.scale - 0.1) * 100) / 100
+                                ),
+                              })
+                            : onEmbroideryTransformChange({
+                                ...embroideryTransform,
+                                scale: Math.max(
+                                  0.35,
+                                  Math.round((embroideryTransform.scale - 0.1) * 100) / 100
+                                ),
+                              })
+                        }
+                        aria-label="Shrink embroidery"
+                        className="flex h-6 w-6 items-center justify-center rounded-md border border-white/15 bg-white/10 text-white active:scale-95"
+                      >
+                        <Minus className="w-3 h-3" />
+                      </button>
+                      <span className="min-w-[34px] text-center font-bold text-teal-200">
+                        {Math.round(
+                          (customPhotoDataUrl
+                            ? photoTransform.scale
+                            : embroideryTransform.scale) * 100
+                        )}
+                        %
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          customPhotoDataUrl
+                            ? onPhotoTransformChange({
+                                ...photoTransform,
+                                scale: Math.min(
+                                  2.2,
+                                  Math.round((photoTransform.scale + 0.1) * 100) / 100
+                                ),
+                              })
+                            : onEmbroideryTransformChange({
+                                ...embroideryTransform,
+                                scale: Math.min(
+                                  2.2,
+                                  Math.round((embroideryTransform.scale + 0.1) * 100) / 100
+                                ),
+                              })
+                        }
+                        aria-label="Enlarge embroidery"
+                        className="flex h-6 w-6 items-center justify-center rounded-md border border-white/15 bg-white/10 text-white active:scale-95"
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          customPhotoDataUrl
+                            ? onPhotoTransformChange({
+                                x: 50,
+                                y: 48,
+                                scale: 0.92,
+                                rotation: 0,
+                                opacity: 0.96,
+                              })
+                            : onEmbroideryTransformChange(
+                                DEFAULT_GARMENT_TRANSFORM
+                              )
+                        }
+                        title="Reset size & position"
+                        className="inline-flex items-center gap-0.5 rounded-md border border-teal-300/40 bg-teal-400/10 px-1.5 py-0.5 text-[10px] font-semibold text-teal-200 active:scale-95"
+                      >
+                        <RotateCw className="w-2.5 h-2.5" /> Reset
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-[10px] text-slate-300">
+                    <label className="space-y-0.5">
+                      <span>Size</span>
+                      <input
+                        type="range"
+                        min={0.35}
+                        max={2.2}
+                        step={0.05}
+                        value={
+                          customPhotoDataUrl
+                            ? photoTransform.scale
+                            : embroideryTransform.scale
+                        }
+                        onChange={(e) => {
+                          const nextScale = Number(e.target.value);
+                          if (customPhotoDataUrl) {
+                            onPhotoTransformChange({
+                              ...photoTransform,
+                              scale: nextScale,
+                            });
+                          } else {
+                            onEmbroideryTransformChange({
+                              ...embroideryTransform,
+                              scale: nextScale,
+                            });
+                          }
+                        }}
+                        className="w-full accent-teal-300"
+                      />
+                    </label>
+                    <label className="space-y-0.5">
+                      <span>
+                        Rotate{" "}
+                        {customPhotoDataUrl
+                          ? photoTransform.rotation
+                          : embroideryTransform.rotation}
+                        °
+                      </span>
+                      <input
+                        type="range"
+                        min={-180}
+                        max={180}
+                        step={5}
+                        value={
+                          customPhotoDataUrl
+                            ? photoTransform.rotation
+                            : embroideryTransform.rotation
+                        }
+                        onChange={(e) => {
+                          const nextRot = Number(e.target.value);
+                          if (customPhotoDataUrl) {
+                            onPhotoTransformChange({
+                              ...photoTransform,
+                              rotation: nextRot,
+                            });
+                          } else {
+                            onEmbroideryTransformChange({
+                              ...embroideryTransform,
+                              rotation: nextRot,
+                            });
+                          }
+                        }}
+                        className="w-full accent-amber-300"
+                      />
+                    </label>
+                  </div>
+                </div>
+
                 {/* Clean Card Footer Row (Live Garment + Variation Title + Mint-Teal Apply Pill) */}
-                <div className="mt-3.5 flex items-center justify-between gap-2">
-                  <h3 className="truncate text-[14px] font-semibold text-white">
-                    {hasAiArt ? (
-                      opt.title
-                    ) : (
-                      <>
-                        {garmentLabel}{" "}
-                        <span className="text-amber-300/80 mx-0.5">•</span>{" "}
-                        <span className="text-slate-200 font-medium">
-                          {VARIATION_SHORT_LABELS[opt.variationId]}
-                        </span>
-                      </>
-                    )}
-                  </h3>
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <div className="min-w-0 flex items-center gap-2">
+                    <h3 className="truncate text-[13px] sm:text-[14px] font-semibold text-white">
+                      {hasAiArt ? (
+                        opt.title
+                      ) : (
+                        <>
+                          {garmentLabel}{" "}
+                          <span className="text-amber-300/80 mx-0.5">•</span>{" "}
+                          <span className="text-slate-200 font-medium">
+                            {VARIATION_SHORT_LABELS[opt.variationId]}
+                          </span>
+                        </>
+                      )}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setMobileShowCardStitches((v) => !v)}
+                      className="lg:hidden shrink-0 inline-flex items-center gap-0.5 rounded-full border border-white/15 bg-white/[0.05] px-2 py-0.5 text-[10px] font-semibold text-amber-200"
+                    >
+                      {opt.layers.length}
+                      {mobileShowCardStitches ? (
+                        <ChevronUp className="w-3 h-3" />
+                      ) : (
+                        <ChevronDown className="w-3 h-3" />
+                      )}
+                    </button>
+                  </div>
 
                   <div
                     className={`flex shrink-0 items-center gap-1.5 ${
@@ -1270,8 +1443,12 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   </div>
                 </div>
 
-                {/* Interactive Stitch Video Chips underneath */}
-                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-white/10">
+                {/* Interactive Stitch Video Chips underneath (Collapsible on mobile to avoid clutter; always visible on desktop!) */}
+                <div
+                  className={`mt-2.5 flex-wrap items-center gap-1.5 pt-2.5 border-t border-white/10 ${
+                    mobileShowCardStitches ? "flex" : "hidden lg:flex"
+                  }`}
+                >
                   {opt.layers.map((layer) => {
                     const s = getStitchById(layer.stitchId);
                     const isHov = hoveredStitch === layer.stitchId;

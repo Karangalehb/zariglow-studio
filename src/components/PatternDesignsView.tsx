@@ -404,12 +404,12 @@ export const PatternDesignsView: React.FC<PatternDesignsViewProps> = ({
               return (
                 <article
                   key={pattern.id}
-                  className={`atelier-card flex flex-col rounded-2xl p-4 transition duration-300 hover:shadow-[0_18px_46px_rgba(212,175,55,0.18)] ${
+                  className={`atelier-card flex flex-col rounded-2xl p-3 sm:p-4 transition duration-300 hover:shadow-[0_18px_46px_rgba(212,175,55,0.18)] ${
                     isActive ? "ring-2 ring-amber-300/80" : ""
                   }`}
                 >
                   {/* Pure Standalone Embroidery Design Stage */}
-                  <div className="relative aspect-[16/11] w-full overflow-hidden rounded-xl border border-amber-300/25 bg-[radial-gradient(circle_at_center,#27223e_0%,#141125_100%)] p-3 flex items-center justify-center">
+                  <div className="relative aspect-[16/10] sm:aspect-[16/11] w-full overflow-hidden rounded-xl border border-amber-300/25 bg-[radial-gradient(circle_at_center,#27223e_0%,#141125_100%)] p-2.5 sm:p-3 flex items-center justify-center">
                     <div className="pointer-events-none absolute inset-3 rounded-full border border-dashed border-amber-300/20" />
 
                     <div className="relative z-10 w-full h-full flex items-center justify-center">
@@ -445,14 +445,14 @@ export const PatternDesignsView: React.FC<PatternDesignsViewProps> = ({
                     )}
                   </div>
 
-                  {/* Pattern Info & Interactive Stitch Chips */}
-                  <div className="mt-3.5 flex-1">
+                  {/* Pattern Info (Mobile: clean title only; Desktop: full subtitle, story & stitch chips — tapping View shows everything!) */}
+                  <div className="mt-2.5 sm:mt-3.5 flex-1">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <h3 className="text-[14px] font-bold text-white leading-snug line-clamp-1">
+                        <h3 className="text-[13px] sm:text-[14px] font-bold text-white leading-snug line-clamp-1">
                           {pattern.name}
                         </h3>
-                        <p className="text-[11px] text-amber-200/80 line-clamp-1">
+                        <p className="hidden lg:block text-[11px] text-amber-200/80 line-clamp-1">
                           {pattern.subtitle}
                         </p>
                       </div>
@@ -463,11 +463,11 @@ export const PatternDesignsView: React.FC<PatternDesignsViewProps> = ({
                       )}
                     </div>
 
-                    <p className="mt-1.5 text-xs text-slate-300/85 leading-relaxed line-clamp-2">
+                    <p className="hidden lg:block mt-1.5 text-xs text-slate-300/85 leading-relaxed line-clamp-2">
                       {pattern.description}
                     </p>
 
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    <div className="hidden lg:flex mt-2.5 flex-wrap gap-1.5">
                       {classicOption.layers.map((layer) => {
                         const s = getStitchById(layer.stitchId);
                         const isHov = hoveredStitch === layer.stitchId;
@@ -506,8 +506,8 @@ export const PatternDesignsView: React.FC<PatternDesignsViewProps> = ({
                     </div>
                   </div>
 
-                  {/* Action Row: Try on Dress · On Kurta · Inspect */}
-                  <div className="mt-3.5 flex items-center gap-2 pt-3 border-t border-white/10">
+                  {/* Action Row: Try on Dress · On Kurta · View */}
+                  <div className="mt-2.5 sm:mt-3.5 flex items-center gap-2 pt-2.5 sm:pt-3 border-t border-white/10">
                     <button
                       type="button"
                       onClick={() => onTryPatternOnGarment(pattern, "dress")}
@@ -527,10 +527,11 @@ export const PatternDesignsView: React.FC<PatternDesignsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onInspectPattern(pattern, classicOption)}
-                      title="Open B&W Tracing Pattern & Stitch Breakdown"
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-slate-200 hover:border-amber-300/65 hover:text-amber-200 active:scale-95 transition"
+                      title="View full pattern details, stitches & B&W tracing sheet"
+                      className="inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-full border border-amber-300/45 bg-white/[0.06] px-3 text-xs font-semibold text-amber-100 hover:border-amber-300 hover:bg-white/10 active:scale-95 transition"
                     >
-                      <Eye className="w-4 h-4" />
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>View</span>
                     </button>
                   </div>
                 </article>

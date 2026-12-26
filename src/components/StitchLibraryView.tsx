@@ -121,11 +121,11 @@ export const StitchLibraryView: React.FC<StitchLibraryViewProps> = ({
                 </span>
               </div>
 
-              <p className="mt-3 text-xs text-slate-300/90 leading-relaxed flex-1">
+              <p className="hidden sm:block mt-3 text-xs text-slate-300/90 leading-relaxed flex-1">
                 {s.description}
               </p>
 
-              <div className="mt-3 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-[11px] text-slate-200">
+              <div className="hidden sm:block mt-3 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-[11px] text-slate-200">
                 <span className="font-semibold text-amber-200">Best on clothing: </span>
                 {s.bestFor}
               </div>

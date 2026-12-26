@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Camera,
   CameraOff,
+  ChevronDown,
+  ChevronUp,
   Download,
   Eraser,
   Eye,
@@ -11,14 +13,16 @@ import {
   FlipHorizontal2,
   Flower2,
   Lock,
+  Maximize2,
+  Minus,
   Move,
   Palette,
   PlayCircle,
+  Plus,
   RefreshCw,
   RotateCcw,
   RotateCw,
   Search,
-  SlidersHorizontal,
   Sparkles,
   SwitchCamera,
   Undo2,
@@ -155,8 +159,9 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
   oneHandedMode = "off",
 }) => {
   const [mobileArTab, setMobileArTab] = useState<
-    "controls" | "brush" | "palette" | "patterns"
-  >("controls");
+    "patterns" | "palette" | "brush"
+  >("patterns");
+  const [showMobileStitches, setShowMobileStitches] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const frozenCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -179,18 +184,19 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
   const [brushSize, setBrushSize] = useState(28);
   const isBrushingRef = useRef(false);
 
-  // AR SVG Overlay State
+  // AR SVG Overlay State (OFF by default until the user turns it on!)
   const [arTransform, setArTransform] =
     useState<ArTransform>(DEFAULT_AR_TRANSFORM);
-  const [showOverlay, setShowOverlay] = useState(true);
+  const [showOverlay, setShowOverlay] = useState(false);
   const [tracingOutlineMode, setTracingOutlineMode] = useState(false);
   const [lockedForTracing, setLockedForTracing] = useState(false);
   const [variationId, setVariationId] = useState<VariationStyleId>("classic");
   const [hoveredStitchId, setHoveredStitchId] = useState<string | null>(null);
   const [patternSearch, setPatternSearch] = useState("");
   const [snapshotNotice, setSnapshotNotice] = useState<string | null>(null);
+  const [isResizingOverlay, setIsResizingOverlay] = useState(false);
 
-  // Drag state for AR SVG overlay
+  // Drag, Corner-Resize, and 2-Finger Pinch state for AR SVG overlay
   const dragRef = useRef<{
     clientX: number;
     clientY: number;
@@ -198,6 +204,29 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
     startY: number;
     moved: boolean;
   } | null>(null);
+
+  const resizeRef = useRef<{
+    centerX: number;
+    centerY: number;
+    startDist: number;
+    startScale: number;
+  } | null>(null);
+
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(
+    new Map()
+  );
+  const pinchRef = useRef<{
+    startDist: number;
+    startAngle: number;
+    startScale: number;
+    startRotation: number;
+  } | null>(null);
+
+  const clampArScale = (v: number) =>
+    Math.max(0.25, Math.min(2.4, Math.round(v * 100) / 100));
+
+  const normalizeArAngle = (deg: number) =>
+    Math.round((((deg + 180) % 360) + 360) % 360 - 180);
 
   const allPatterns = useMemo(
     () => [...customPatterns, ...PATTERN_DESIGNS],
@@ -427,9 +456,111 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
     setClothHistory([clothHistory[0]]);
   };
 
+  // Multi-touch 2-finger Pinch-to-Zoom & Twist-to-Rotate on AR Stage
+  const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!showOverlay || lockedForTracing || cleanBrushActive) return;
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointersRef.current.size === 2) {
+      const pts = Array.from(activePointersRef.current.values());
+      const dist = Math.max(
+        12,
+        Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)
+      );
+      const angle =
+        (Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) * 180) / Math.PI;
+      dragRef.current = null;
+      pinchRef.current = {
+        startDist: dist,
+        startAngle: angle,
+        startScale: arTransform.scale,
+        startRotation: arTransform.rotation,
+      };
+    }
+  };
+
+  const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!activePointersRef.current.has(e.pointerId)) return;
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointersRef.current.size === 2 && pinchRef.current) {
+      const pts = Array.from(activePointersRef.current.values());
+      const dist = Math.max(
+        12,
+        Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)
+      );
+      const angle =
+        (Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) * 180) / Math.PI;
+      const nextScale = clampArScale(
+        pinchRef.current.startScale * (dist / pinchRef.current.startDist)
+      );
+      const nextRot = normalizeArAngle(
+        pinchRef.current.startRotation + (angle - pinchRef.current.startAngle)
+      );
+      setArTransform((prev) => ({
+        ...prev,
+        scale: nextScale,
+        rotation: nextRot,
+      }));
+    }
+  };
+
+  const handleStagePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    activePointersRef.current.delete(e.pointerId);
+    if (activePointersRef.current.size < 2) {
+      pinchRef.current = null;
+    }
+  };
+
+  // 1-Finger Corner Resize Handle on AR Overlay
+  const handleArResizeDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    if (lockedForTracing || cleanBrushActive || !svgHostRef.current) return;
+    const rect = svgHostRef.current.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    const startDist = Math.max(
+      16,
+      Math.hypot(e.clientX - centerX, e.clientY - centerY)
+    );
+    resizeRef.current = {
+      centerX,
+      centerY,
+      startDist,
+      startScale: arTransform.scale,
+    };
+    setIsResizingOverlay(true);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleArResizeMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!resizeRef.current) return;
+    e.stopPropagation();
+    const curDist = Math.max(
+      14,
+      Math.hypot(
+        e.clientX - resizeRef.current.centerX,
+        e.clientY - resizeRef.current.centerY
+      )
+    );
+    const nextScale = clampArScale(
+      resizeRef.current.startScale * (curDist / resizeRef.current.startDist)
+    );
+    setArTransform((prev) => ({ ...prev, scale: nextScale }));
+  };
+
+  const handleArResizeUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    resizeRef.current = null;
+    setIsResizingOverlay(false);
+  };
+
   // Direct drag handlers for AR SVG overlay
   const handleOverlayPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (lockedForTracing || cleanBrushActive) return;
+    if (activePointersRef.current.size >= 1) return;
     dragRef.current = {
       clientX: e.clientX,
       clientY: e.clientY,
@@ -440,6 +571,7 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
   };
 
   const handleOverlayPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (pinchRef.current || resizeRef.current) return;
     if (!dragRef.current || !stageRef.current || lockedForTracing) return;
     const dxPx = e.clientX - dragRef.current.clientX;
     const dyPx = e.clientY - dragRef.current.clientY;
@@ -642,16 +774,15 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
 
       {/* Main 2-Column AR Studio (Mobile: Live AR Stage FIRST + Tabbed Control Dock below; Desktop: Controls Left + Stage Right!) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
-        {/* Left Controls Sidebar (Mobile: compact 4-tab thumb deck!) */}
+        {/* Left Controls Sidebar (Mobile: compact 3-tab thumb deck since Overlay Resize/Rotate lives directly under the AR Camera!) */}
         <aside className="order-2 lg:order-1 lg:col-span-4 xl:col-span-3 atelier-card rounded-2xl p-4 lg:p-5 space-y-4">
-          {/* MOBILE 4-TAB AR CONTROL SWITCHER */}
-          <div className="lg:hidden grid grid-cols-4 gap-1 rounded-xl border border-amber-300/35 bg-black/35 p-1">
+          {/* MOBILE 3-TAB AR CONTROL SWITCHER */}
+          <div className="lg:hidden grid grid-cols-3 gap-1 rounded-xl border border-amber-300/35 bg-black/35 p-1">
             {(
               [
-                { id: "controls", label: "Overlay", icon: SlidersHorizontal },
-                { id: "brush", label: "Print Clean", icon: Eraser },
-                { id: "palette", label: "Colors", icon: Palette },
                 { id: "patterns", label: "Patterns", icon: Flower2 },
+                { id: "palette", label: "Colors", icon: Palette },
+                { id: "brush", label: "Print Clean", icon: Eraser },
               ] as const
             ).map((t) => {
               const Icon = t.icon;
@@ -672,12 +803,8 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
             })}
           </div>
 
-          {/* 1. AR SVG Overlay Transform Controls */}
-          <div
-            className={`space-y-2.5 ${
-              mobileArTab === "controls" ? "block" : "hidden lg:block"
-            }`}
-          >
+          {/* 1. AR SVG Overlay Transform Controls (Desktop sidebar — on mobile these live inline directly below the camera!) */}
+          <div className="hidden lg:block space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-[14px] font-semibold text-white">
                 AR Overlay Controls
@@ -773,8 +900,8 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
                 </div>
                 <input
                   type="range"
-                  min={0.35}
-                  max={2}
+                  min={0.25}
+                  max={2.4}
                   step={0.05}
                   disabled={lockedForTracing}
                   value={arTransform.scale}
@@ -1032,12 +1159,20 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
           </div>
         </aside>
 
-        {/* Right Main AR Stage (FIRST on mobile so camera/cloth viewfinder is right at the top!) */}
-        <section className="order-1 lg:order-2 lg:col-span-8 xl:col-span-9 atelier-card rounded-2xl p-3.5 sm:p-4 space-y-3.5">
+        {/* Right Main AR Stage (FIRST on mobile so camera/cloth viewfinder + immediate resize controls stay together!) */}
+        <section className="order-1 lg:order-2 lg:col-span-8 xl:col-span-9 atelier-card rounded-2xl p-3.5 sm:p-4 space-y-3">
           {/* Interactive AR Viewport */}
           <div
             ref={stageRef}
-            className="relative aspect-[4/3] sm:aspect-[16/10] w-full overflow-hidden rounded-xl border border-amber-300/35 bg-[radial-gradient(circle_at_center,#25213d_0%,#110f20_100%)] select-none shadow-inner"
+            onPointerDown={handleStagePointerDown}
+            onPointerMove={handleStagePointerMove}
+            onPointerUp={handleStagePointerUp}
+            onPointerCancel={handleStagePointerUp}
+            className={`relative aspect-[4/3] sm:aspect-[16/10] w-full overflow-hidden rounded-xl border border-amber-300/35 bg-[radial-gradient(circle_at_center,#25213d_0%,#110f20_100%)] select-none shadow-inner ${
+              showOverlay && !lockedForTracing && !cleanBrushActive
+                ? "touch-none"
+                : ""
+            }`}
           >
             {/* 1. Live Camera Stream */}
             <video
@@ -1072,21 +1207,29 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
               </>
             )}
 
-            {/* 3. Subtle Empty Cloth Studio Guide when Camera & Photo are idle */}
-            {!cameraActive && !frozenImageUrl && (
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-end pb-14 text-center px-6">
-                <div className="rounded-2xl border border-amber-300/35 bg-[#141126]/80 px-5 py-3 backdrop-blur-md">
+            {/* 3. Clean Empty Cloth Studio Guide when Camera & Photo are idle */}
+            {!cameraActive && !frozenImageUrl && !showOverlay && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-5">
+                <div className="rounded-2xl border border-amber-300/35 bg-[#141126]/85 px-4 py-3.5 backdrop-blur-md max-w-sm space-y-2.5">
                   <p className="text-xs font-bold text-amber-200">
                     Ready for Live AR Camera or Cloth Photo
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-300">
-                    Click <strong>Start Live Camera</strong> to point at real cloth on a glass/stand, or <strong>Upload Cloth Photo</strong> to erase an old print and try this SVG embroidery on it!
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    Start your camera or upload a cloth photo first, then turn on <strong>Show Overlay</strong> whenever you want to place &amp; resize your embroidery.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowOverlay(true)}
+                    className="btn-apply-mint inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold hover:brightness-105 active:scale-95 transition"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    Show Embroidery Overlay
+                  </button>
                 </div>
               </div>
             )}
 
-            {/* 4. Live Interactive SVG Embroidery Overlay */}
+            {/* 4. Live Interactive, Drag + Pinch + Corner-Resizable SVG Embroidery Overlay (ONLY when showOverlay is ON!) */}
             {showOverlay && (
               <div
                 ref={svgHostRef}
@@ -1105,7 +1248,9 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
                 className={`absolute z-10 flex items-center justify-center transition-shadow ${
                   cleanBrushActive || lockedForTracing
                     ? "pointer-events-none"
-                    : "touch-none cursor-grab hover:ring-1 hover:ring-amber-300/65 rounded-2xl"
+                    : isResizingOverlay
+                    ? "touch-none cursor-grabbing ring-2 ring-amber-300 rounded-2xl bg-black/10"
+                    : "touch-none cursor-grab ring-1 ring-amber-300/45 hover:ring-2 hover:ring-amber-300/80 rounded-2xl"
                 }`}
               >
                 {hasInteractiveSvg ? (
@@ -1129,23 +1274,41 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
                     }}
                   />
                 )}
+
+                {/* 1-Finger Draggable Golden Corner Resize Handle directly on AR Overlay! */}
+                {!cleanBrushActive && !lockedForTracing && (
+                  <button
+                    type="button"
+                    onPointerDown={handleArResizeDown}
+                    onPointerMove={handleArResizeMove}
+                    onPointerUp={handleArResizeUp}
+                    onClick={(e) => e.stopPropagation()}
+                    title="Drag corner to resize AR embroidery"
+                    aria-label="Drag corner to resize AR embroidery"
+                    className="touch-none absolute -bottom-2.5 -right-2.5 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-amber-200 bg-[#1a1630]/95 text-amber-300 shadow-lg hover:bg-amber-300 hover:text-[#151120] active:scale-110 transition cursor-nwse-resize"
+                  >
+                    <Maximize2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             )}
 
             {/* Status Badges */}
-            <div className="pointer-events-none absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5">
-              <span className="rounded-full border border-amber-300/50 bg-[#141126]/85 px-3 py-1 text-[10px] font-bold text-amber-200 backdrop-blur-md">
+            <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 flex flex-wrap items-center gap-1.5">
+              <span className="rounded-full border border-amber-300/50 bg-[#141126]/85 px-2.5 py-0.5 text-[10px] font-bold text-amber-200 backdrop-blur-md">
                 {cameraActive
                   ? "● Live Camera AR"
                   : frozenImageUrl
                   ? cleanBrushActive
-                    ? "✦ Cloth Print Remover Brush Active"
-                    : "✦ Frozen Cloth AR Preview"
-                  : "✦ AR SVG Preview Mode"}
+                    ? "✦ Print Brush Active"
+                    : "✦ Cloth Photo Ready"
+                  : showOverlay
+                  ? "✦ Overlay Active"
+                  : "✦ Overlay Off"}
               </span>
               {lockedForTracing && (
-                <span className="rounded-full border border-teal-300/70 bg-teal-950/90 px-3 py-1 text-[10px] font-bold text-teal-200 backdrop-blur-md">
-                  🔒 Tracing Locked (Safe to trace on glass)
+                <span className="rounded-full border border-teal-300/70 bg-teal-950/90 px-2.5 py-0.5 text-[10px] font-bold text-teal-200 backdrop-blur-md">
+                  🔒 Tracing Locked
                 </span>
               )}
             </div>
@@ -1155,46 +1318,263 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
               <button
                 type="button"
                 onClick={() => setLockedForTracing(false)}
-                className="absolute top-3 right-3 z-30 inline-flex items-center gap-1 rounded-full border border-amber-300 bg-[#141126]/90 px-3 py-1 text-[11px] font-bold text-amber-200 shadow-lg hover:bg-amber-300 hover:text-[#140d1d] transition"
+                className="absolute top-2.5 right-2.5 z-30 inline-flex items-center gap-1 rounded-full border border-amber-300 bg-[#141126]/90 px-3 py-1 text-[11px] font-bold text-amber-200 shadow-lg hover:bg-amber-300 hover:text-[#140d1d] transition"
               >
                 <Unlock className="w-3 h-3" /> Unlock AR
               </button>
             )}
 
             {/* Live Hover Stitch Callout */}
-            {hoveredStitchDef && !cleanBrushActive && (
-              <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-20 whitespace-nowrap rounded-full border border-amber-300/85 bg-[#141126]/92 px-3.5 py-1 text-[11px] font-semibold text-amber-100 shadow-lg backdrop-blur-md">
+            {showOverlay && hoveredStitchDef && !cleanBrushActive && (
+              <div className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 whitespace-nowrap rounded-full border border-amber-300/85 bg-[#141126]/92 px-3.5 py-1 text-[11px] font-semibold text-amber-100 shadow-lg backdrop-blur-md">
                 <span
                   className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle"
                   style={{ backgroundColor: hoveredStitchDef.accentColor }}
                 />
-                {hoveredStitchDef.displayName} · Click to see how it&apos;s made ▶
+                {hoveredStitchDef.displayName} · Tap for video ▶
               </div>
             )}
 
-            {!hoveredStitchDef && !lockedForTracing && (
-              <div className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 max-w-[92%] truncate rounded-full border border-white/15 bg-[#141126]/80 px-3 py-1 text-[10px] font-medium text-slate-200 backdrop-blur-md">
+            {showOverlay && !hoveredStitchDef && !lockedForTracing && (
+              <div className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 z-20 max-w-[92%] truncate rounded-full border border-white/15 bg-[#141126]/80 px-3 py-0.5 text-[10px] font-medium text-slate-200 backdrop-blur-md">
                 {cleanBrushActive ? (
                   "Brush over old cloth print to erase"
                 ) : (
                   <span className="inline-flex items-center gap-1">
-                    <Move className="w-3 h-3 text-amber-300 shrink-0" /> Drag SVG · Tap stitch for video
+                    <Move className="w-3 h-3 text-amber-300 shrink-0" /> Drag, pinch or grab corner ⤢ to resize
                   </span>
                 )}
               </div>
             )}
           </div>
 
-          {/* Bottom Info + Stitch Chips + Export Snapshot Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <div className="min-w-0">
-              <h3 className="text-sm font-bold text-white truncate">
-                {arOption.title}{" "}
-                <span className="text-amber-300/80 font-normal">
-                  · {activePalette.name}
-                </span>
-              </h3>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {/* IMMEDIATE INLINE AR QUICK BAR RIGHT BELOW VIEWPORT (Overlay Toggle + Live Resize/Rotate/Opacity right beside the camera!) */}
+          <div className="rounded-xl border border-amber-300/35 bg-black/30 p-2.5 space-y-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowOverlay((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 min-h-[36px] text-xs font-bold transition active:scale-95 ${
+                  showOverlay
+                    ? "btn-apply-mint"
+                    : "btn-generate-zari text-[#140d1d]"
+                }`}
+              >
+                {showOverlay ? (
+                  <>
+                    <EyeOff className="w-3.5 h-3.5" /> Hide Overlay
+                  </>
+                ) : (
+                  <>
+                    <Eye className="w-3.5 h-3.5" /> Show Overlay
+                  </>
+                )}
+              </button>
+
+              {showOverlay && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setTracingOutlineMode((v) => !v)}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 min-h-[36px] text-[11px] font-bold transition active:scale-95 ${
+                      tracingOutlineMode
+                        ? "border-amber-300 bg-amber-300/20 text-amber-100"
+                        : "border-white/15 bg-white/[0.05] text-slate-200"
+                    }`}
+                  >
+                    <Sparkles className="w-3 h-3 text-amber-300" />
+                    B&amp;W Trace
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setArTransform((prev) => ({
+                        ...prev,
+                        flipX: !prev.flipX,
+                      }))
+                    }
+                    aria-label="Mirror overlay"
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 min-h-[36px] text-[11px] font-bold transition active:scale-95 ${
+                      arTransform.flipX
+                        ? "border-amber-300 bg-amber-300/20 text-amber-100"
+                        : "border-white/15 bg-white/[0.05] text-slate-200"
+                    }`}
+                  >
+                    <FlipHorizontal2 className="w-3.5 h-3.5" />
+                    Mirror
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setLockedForTracing((v) => !v)}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 min-h-[36px] text-[11px] font-bold transition active:scale-95 ${
+                      lockedForTracing
+                        ? "border-amber-300 bg-gradient-to-r from-amber-300 to-pink-400 text-[#140d1d]"
+                        : "border-white/15 bg-white/[0.05] text-slate-200"
+                    }`}
+                  >
+                    {lockedForTracing ? (
+                      <>
+                        <Lock className="w-3 h-3" /> Locked
+                      </>
+                    ) : (
+                      <>
+                        <Unlock className="w-3 h-3" /> Lock
+                      </>
+                    )}
+                  </button>
+                </>
+              )}
+
+              <button
+                type="button"
+                onClick={handleSaveSnapshot}
+                className="ml-auto inline-flex items-center gap-1 rounded-full border border-teal-300/55 bg-teal-400/15 px-3 py-1.5 min-h-[36px] text-[11px] font-bold text-teal-100 hover:bg-teal-400/25 active:scale-95 transition"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Save PNG
+              </button>
+            </div>
+
+            {/* Inline Live Resize / Rotate / Opacity right next to the AR Viewport (only when Overlay is ON!) */}
+            {showOverlay && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1.5 border-t border-white/10 text-[11px] text-slate-200">
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-amber-200">
+                      Size {Math.round(arTransform.scale * 100)}%
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={lockedForTracing}
+                        onClick={() =>
+                          setArTransform((p) => ({
+                            ...p,
+                            scale: clampArScale(p.scale - 0.1),
+                          }))
+                        }
+                        aria-label="Decrease overlay size"
+                        className="flex h-6 w-6 items-center justify-center rounded-md border border-white/15 bg-white/10 text-white active:scale-95 disabled:opacity-40"
+                      >
+                        <Minus className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={lockedForTracing}
+                        onClick={() =>
+                          setArTransform((p) => ({
+                            ...p,
+                            scale: clampArScale(p.scale + 0.1),
+                          }))
+                        }
+                        aria-label="Increase overlay size"
+                        className="flex h-6 w-6 items-center justify-center rounded-md border border-white/15 bg-white/10 text-white active:scale-95 disabled:opacity-40"
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.25}
+                    max={2.4}
+                    step={0.05}
+                    disabled={lockedForTracing}
+                    value={arTransform.scale}
+                    onChange={(e) =>
+                      setArTransform((p) => ({
+                        ...p,
+                        scale: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full accent-teal-300"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span>Rotate {arTransform.rotation}°</span>
+                    <button
+                      type="button"
+                      onClick={() => setArTransform(DEFAULT_AR_TRANSFORM)}
+                      className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-teal-300 hover:underline"
+                    >
+                      <RotateCw className="w-2.5 h-2.5" /> Reset
+                    </button>
+                  </div>
+                  <input
+                    type="range"
+                    min={-180}
+                    max={180}
+                    step={5}
+                    disabled={lockedForTracing}
+                    value={arTransform.rotation}
+                    onChange={(e) =>
+                      setArTransform((p) => ({
+                        ...p,
+                        rotation: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full accent-amber-300"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span>Opacity</span>
+                    <span className="font-semibold text-amber-200">
+                      {Math.round(arTransform.opacity * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.15}
+                    max={1}
+                    step={0.05}
+                    value={arTransform.opacity}
+                    onChange={(e) =>
+                      setArTransform((p) => ({
+                        ...p,
+                        opacity: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full accent-pink-400"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Compact Title + Collapsible Stitches on Mobile (Always visible on Desktop) */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs sm:text-sm font-bold text-white truncate">
+                  {arOption.title}{" "}
+                  <span className="text-amber-300/80 font-normal">
+                    · {activePalette.name}
+                  </span>
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowMobileStitches((v) => !v)}
+                  className="lg:hidden shrink-0 inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.05] px-2.5 py-1 text-[10px] font-semibold text-amber-200"
+                >
+                  Stitches ({arOption.layers.length})
+                  {showMobileStitches ? (
+                    <ChevronUp className="w-3 h-3" />
+                  ) : (
+                    <ChevronDown className="w-3 h-3" />
+                  )}
+                </button>
+              </div>
+              <div
+                className={`mt-1.5 flex-wrap gap-1.5 ${
+                  showMobileStitches ? "flex" : "hidden lg:flex"
+                }`}
+              >
                 {arOption.layers.map((layer) => {
                   const s = getStitchById(layer.stitchId);
                   const isHov = hoveredStitchId === layer.stitchId;
@@ -1223,26 +1603,16 @@ export const ArCameraView: React.FC<ArCameraViewProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {frozenImageUrl && (
-                <button
-                  type="button"
-                  onClick={() => startCamera(facingMode)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1.5 text-xs font-semibold text-slate-100 hover:border-amber-300/60 transition"
-                >
-                  <RefreshCw className="w-3.5 h-3.5 text-teal-300" />
-                  Back to Live Camera
-                </button>
-              )}
+            {frozenImageUrl && (
               <button
                 type="button"
-                onClick={handleSaveSnapshot}
-                className="btn-apply-mint inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold hover:brightness-105 transition"
+                onClick={() => startCamera(facingMode)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1.5 text-xs font-semibold text-slate-100 hover:border-amber-300/60 transition"
               >
-                <Download className="w-3.5 h-3.5" />
-                Save AR Snapshot PNG
+                <RefreshCw className="w-3.5 h-3.5 text-teal-300" />
+                Back to Live Camera
               </button>
-            </div>
+            )}
           </div>
 
           {snapshotNotice && (

@@ -149,12 +149,12 @@ export const CuratedGalleryView: React.FC<CuratedGalleryViewProps> = ({
                     ~{activeOpt.totalMinutes}m
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-slate-300/85 leading-relaxed line-clamp-2">
+                <p className="hidden lg:block mt-1 text-xs text-slate-300/85 leading-relaxed line-clamp-2">
                   {design.story}
                 </p>
 
-                {/* Stitch Video Chips */}
-                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {/* Stitch Video Chips (shown on desktop; on mobile tap Apply & Export to inspect all stitches!) */}
+                <div className="hidden lg:flex mt-2.5 flex-wrap gap-1.5">
                   {activeOpt.layers.map((layer) => {
                     const s = getStitchById(layer.stitchId);
                     return (

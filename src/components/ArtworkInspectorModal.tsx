@@ -489,6 +489,68 @@ export const ArtworkInspectorModal: React.FC<ArtworkInspectorModalProps> = ({
               </div>
             </div>
 
+            {/* Interactive size/rotation controls directly below garment preview (works for ALL patterns & garments!) */}
+            {!customPhotoDataUrl &&
+              onEmbroideryTransformChange &&
+              viewMode === "garment" && (
+                <div className="rounded-2xl border border-amber-400/45 bg-black/30 p-3 space-y-2 no-print">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-amber-200">
+                      Drag, pinch or grab corner ⤢ to resize
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onEmbroideryTransformChange(DEFAULT_GARMENT_TRANSFORM)
+                      }
+                      className="inline-flex items-center gap-1 text-[11px] text-cyan-300 hover:underline"
+                    >
+                      <RotateCw className="w-3 h-3" /> Reset
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <label className="space-y-1">
+                      <span className="text-purple-200/80">
+                        Size ({Math.round(embroideryTransform.scale * 100)}%)
+                      </span>
+                      <input
+                        type="range"
+                        min={0.35}
+                        max={2.2}
+                        step={0.05}
+                        value={embroideryTransform.scale}
+                        onChange={(e) =>
+                          onEmbroideryTransformChange({
+                            ...embroideryTransform,
+                            scale: Number(e.target.value),
+                          })
+                        }
+                        className="w-full accent-teal-300"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-purple-200/80">
+                        Rotate ({embroideryTransform.rotation}°)
+                      </span>
+                      <input
+                        type="range"
+                        min={-180}
+                        max={180}
+                        step={5}
+                        value={embroideryTransform.rotation}
+                        onChange={(e) =>
+                          onEmbroideryTransformChange({
+                            ...embroideryTransform,
+                            rotation: Number(e.target.value),
+                          })
+                        }
+                        className="w-full accent-amber-400"
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
+
             {/* Interactive photo scale/rotation controls when custom photo is active */}
             {customPhotoDataUrl &&
               photoTransform &&
@@ -522,8 +584,8 @@ export const ArtworkInspectorModal: React.FC<ArtworkInspectorModalProps> = ({
                       </span>
                       <input
                         type="range"
-                        min={0.4}
-                        max={1.6}
+                        min={0.35}
+                        max={2.2}
                         step={0.05}
                         value={photoTransform.scale}
                         onChange={(e) =>

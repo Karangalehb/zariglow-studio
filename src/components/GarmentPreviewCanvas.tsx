@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useId, useRef, useState } from "react";
+import { Maximize2 } from "lucide-react";
 import { getFabricById } from "@/data/palettes";
 import { getGarmentById } from "@/data/garments";
 import { getStitchById } from "@/data/stitches";
@@ -706,7 +707,10 @@ export const GarmentPreviewCanvas: React.FC<GarmentPreviewCanvasProps> = ({
   compact = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
+  const [resizing, setResizing] = useState(false);
+
   const dragOriginRef = useRef<{
     clientX: number;
     clientY: number;
@@ -715,13 +719,183 @@ export const GarmentPreviewCanvas: React.FC<GarmentPreviewCanvasProps> = ({
     moved: boolean;
   } | null>(null);
 
+  const resizeOriginRef = useRef<{
+    centerX: number;
+    centerY: number;
+    startDist: number;
+    startScale: number;
+    startAngle: number;
+    startRotation: number;
+  } | null>(null);
+
+  // Two-finger pinch-to-zoom & twist-to-rotate tracker
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(
+    new Map()
+  );
+  const pinchOriginRef = useRef<{
+    startDist: number;
+    startAngle: number;
+    startScale: number;
+    startRotation: number;
+  } | null>(null);
+
   const garment = getGarmentById(garmentId);
   const placement =
     garment.placements.find((p) => p.id === placementId) ??
     garment.placements[0];
   const fabric = getFabricById(fabricId);
 
+  const clampScale = (v: number) =>
+    Math.max(0.35, Math.min(2.2, Math.round(v * 100) / 100));
+
+  const normalizeAngle = (deg: number) => {
+    let a = ((deg + 180) % 360 + 360) % 360 - 180;
+    return Math.round(a);
+  };
+
+  // Multi-touch Pinch-to-Zoom on the garment canvas (works on every pattern, stitch, AI design & uploaded photo!)
+  const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const canEdit = customPhotoDataUrl
+      ? interactivePhoto && Boolean(onPhotoTransformChange)
+      : Boolean(onEmbroideryTransformChange);
+    if (!canEdit) return;
+
+    activePointersRef.current.set(e.pointerId, {
+      x: e.clientX,
+      y: e.clientY,
+    });
+
+    if (activePointersRef.current.size === 2) {
+      const pts = Array.from(activePointersRef.current.values());
+      const dist = Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+      const angle =
+        (Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) * 180) / Math.PI;
+      dragOriginRef.current = null;
+      setDragging(false);
+      pinchOriginRef.current = {
+        startDist: dist,
+        startAngle: angle,
+        startScale: customPhotoDataUrl
+          ? photoTransform.scale
+          : embroideryTransform.scale,
+        startRotation: customPhotoDataUrl
+          ? photoTransform.rotation
+          : embroideryTransform.rotation,
+      };
+    }
+  };
+
+  const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!activePointersRef.current.has(e.pointerId)) return;
+    activePointersRef.current.set(e.pointerId, {
+      x: e.clientX,
+      y: e.clientY,
+    });
+
+    if (activePointersRef.current.size === 2 && pinchOriginRef.current) {
+      const pts = Array.from(activePointersRef.current.values());
+      const dist = Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+      const angle =
+        (Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) * 180) / Math.PI;
+      const ratio = dist / pinchOriginRef.current.startDist;
+      const nextScale = clampScale(pinchOriginRef.current.startScale * ratio);
+      const deltaAngle = angle - pinchOriginRef.current.startAngle;
+      const nextRot = normalizeAngle(
+        pinchOriginRef.current.startRotation + deltaAngle
+      );
+
+      if (customPhotoDataUrl && onPhotoTransformChange) {
+        onPhotoTransformChange({
+          ...photoTransform,
+          scale: nextScale,
+          rotation: nextRot,
+        });
+      } else if (onEmbroideryTransformChange) {
+        onEmbroideryTransformChange({
+          ...embroideryTransform,
+          scale: nextScale,
+          rotation: nextRot,
+        });
+      }
+    }
+  };
+
+  const handleStagePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    activePointersRef.current.delete(e.pointerId);
+    if (activePointersRef.current.size < 2) {
+      pinchOriginRef.current = null;
+    }
+  };
+
+  // 1-Finger Draggable Corner Resize Handle (works in One-Handed Mode too!)
+  const handleResizePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    const canEdit = customPhotoDataUrl
+      ? interactivePhoto && Boolean(onPhotoTransformChange)
+      : Boolean(onEmbroideryTransformChange);
+    if (!canEdit || !overlayRef.current) return;
+
+    const rect = overlayRef.current.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    const startDist = Math.max(16, Math.hypot(e.clientX - centerX, e.clientY - centerY));
+    const startAngle =
+      (Math.atan2(e.clientY - centerY, e.clientX - centerX) * 180) / Math.PI;
+
+    resizeOriginRef.current = {
+      centerX,
+      centerY,
+      startDist,
+      startScale: customPhotoDataUrl
+        ? photoTransform.scale
+        : embroideryTransform.scale,
+      startAngle,
+      startRotation: customPhotoDataUrl
+        ? photoTransform.rotation
+        : embroideryTransform.rotation,
+    };
+    setResizing(true);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleResizePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!resizeOriginRef.current) return;
+    e.stopPropagation();
+    const curDist = Math.max(
+      14,
+      Math.hypot(
+        e.clientX - resizeOriginRef.current.centerX,
+        e.clientY - resizeOriginRef.current.centerY
+      )
+    );
+    const ratio = curDist / resizeOriginRef.current.startDist;
+    const nextScale = clampScale(resizeOriginRef.current.startScale * ratio);
+
+    if (customPhotoDataUrl && onPhotoTransformChange) {
+      onPhotoTransformChange({
+        ...photoTransform,
+        scale: nextScale,
+      });
+    } else if (onEmbroideryTransformChange) {
+      onEmbroideryTransformChange({
+        ...embroideryTransform,
+        scale: nextScale,
+      });
+    }
+  };
+
+  const handleResizePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    resizeOriginRef.current = null;
+    setResizing(false);
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (activePointersRef.current.size >= 1) return; // second finger starts pinch
     if (customPhotoDataUrl) {
       if (!interactivePhoto || !onPhotoTransformChange) return;
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -741,6 +915,7 @@ export const GarmentPreviewCanvas: React.FC<GarmentPreviewCanvasProps> = ({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (pinchOriginRef.current || resizeOriginRef.current) return;
     if (!containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
 
@@ -824,7 +999,13 @@ export const GarmentPreviewCanvas: React.FC<GarmentPreviewCanvasProps> = ({
     return (
       <div
         ref={containerRef}
-        className={`relative w-full overflow-hidden rounded-xl bg-[#110f1e] border border-white/15 select-none shadow-inner ${frameAspect}`}
+        onPointerDown={handleStagePointerDown}
+        onPointerMove={handleStagePointerMove}
+        onPointerUp={handleStagePointerUp}
+        onPointerCancel={handleStagePointerUp}
+        className={`relative w-full overflow-hidden rounded-xl bg-[#110f1e] border border-white/15 select-none shadow-inner ${
+          interactivePhoto ? "touch-none" : ""
+        } ${frameAspect}`}
       >
         <img
           src={customPhotoDataUrl}
@@ -836,6 +1017,7 @@ export const GarmentPreviewCanvas: React.FC<GarmentPreviewCanvasProps> = ({
 
         {/* Draggable / Resizable / Rotatable Live Embroidery Artwork Overlay */}
         <div
+          ref={overlayRef}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -848,9 +1030,9 @@ export const GarmentPreviewCanvas: React.FC<GarmentPreviewCanvasProps> = ({
           }}
           className={`absolute transition-shadow ${
             interactivePhoto
-              ? dragging
+              ? dragging || resizing
                 ? "touch-none cursor-grabbing ring-2 ring-amber-300 rounded-2xl bg-black/15"
-                : "touch-none cursor-grab hover:ring-2 hover:ring-amber-300/80 rounded-2xl"
+                : "touch-none cursor-grab ring-1 ring-amber-300/45 hover:ring-2 hover:ring-amber-300/80 rounded-2xl"
               : ""
           }`}
         >
@@ -871,6 +1053,22 @@ export const GarmentPreviewCanvas: React.FC<GarmentPreviewCanvasProps> = ({
               onSelectStitch={onSelectStitch}
               completedLayerIds={completedLayerIds}
             />
+          )}
+
+          {/* Direct On-Screen Corner Resize Handle */}
+          {interactivePhoto && onPhotoTransformChange && (
+            <button
+              type="button"
+              onPointerDown={handleResizePointerDown}
+              onPointerMove={handleResizePointerMove}
+              onPointerUp={handleResizePointerUp}
+              onClick={(e) => e.stopPropagation()}
+              title="Drag corner to resize embroidery"
+              aria-label="Drag to resize embroidery"
+              className="touch-none absolute -bottom-2.5 -right-2.5 z-20 flex h-7 w-7 items-center justify-center rounded-full border border-amber-200 bg-[#1a1630]/95 text-amber-300 shadow-lg hover:bg-amber-300 hover:text-[#151120] active:scale-110 transition cursor-nwse-resize"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+            </button>
           )}
         </div>
 
@@ -904,13 +1102,23 @@ export const GarmentPreviewCanvas: React.FC<GarmentPreviewCanvasProps> = ({
   const canDragOnGarment = Boolean(onEmbroideryTransformChange);
   const baseLeftNum = parseFloat(box.left);
   const baseTopNum = parseFloat(box.top);
-  const effectiveLeft = `${(baseLeftNum + embroideryTransform.dx).toFixed(1)}%`;
-  const effectiveTop = `${(baseTopNum + embroideryTransform.dy).toFixed(1)}%`;
+  const baseWidthNum = parseFloat(box.width);
+  const baseHeightNum = parseFloat(box.height);
+  const centerLeftPct = baseLeftNum + baseWidthNum / 2 + embroideryTransform.dx;
+  const centerTopPct = baseTopNum + baseHeightNum / 2 + embroideryTransform.dy;
+  const scaledWidthPct = baseWidthNum * embroideryTransform.scale;
+  const scaledHeightPct = baseHeightNum * embroideryTransform.scale;
 
   return (
     <div
       ref={containerRef}
-      className={`relative w-full overflow-hidden rounded-xl border border-white/15 bg-[#151326] select-none shadow-inner ${frameAspect}`}
+      onPointerDown={handleStagePointerDown}
+      onPointerMove={handleStagePointerMove}
+      onPointerUp={handleStagePointerUp}
+      onPointerCancel={handleStagePointerUp}
+      className={`relative w-full overflow-hidden rounded-xl border border-white/15 bg-[#151326] select-none shadow-inner ${
+        canDragOnGarment ? "touch-none" : ""
+      } ${frameAspect}`}
     >
       {/* 1. Blank Full Garment Reference (dynamically colored by Fabric Shade, ZERO pre-baked embroidery) */}
       <BlankStudioGarmentSvg
@@ -919,8 +1127,9 @@ export const GarmentPreviewCanvas: React.FC<GarmentPreviewCanvasProps> = ({
         secondaryHex={fabric.secondaryHex}
       />
 
-      {/* 2. LIVE Interactive, Draggable, Resizable & Rotatable Embroidery Design on the blank garment */}
+      {/* 2. LIVE Interactive, Draggable, Pinch- & Corner-Resizable Embroidery Design on the blank garment */}
       <div
+        ref={overlayRef}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -929,18 +1138,18 @@ export const GarmentPreviewCanvas: React.FC<GarmentPreviewCanvasProps> = ({
           if (canDragOnGarment) e.stopPropagation();
         }}
         style={{
-          left: effectiveLeft,
-          top: effectiveTop,
-          width: box.width,
-          height: box.height,
-          transform: `scale(${embroideryTransform.scale}) rotate(${embroideryTransform.rotation}deg)`,
+          left: `${centerLeftPct.toFixed(1)}%`,
+          top: `${centerTopPct.toFixed(1)}%`,
+          width: `${scaledWidthPct.toFixed(1)}%`,
+          height: `${scaledHeightPct.toFixed(1)}%`,
+          transform: `translate(-50%, -50%) rotate(${embroideryTransform.rotation}deg)`,
           transformOrigin: "center center",
         }}
         className={`absolute flex items-center justify-center transition-shadow ${
           canDragOnGarment
-            ? dragging
+            ? dragging || resizing
               ? "touch-none cursor-grabbing ring-2 ring-amber-300/90 rounded-2xl bg-black/10 z-10"
-              : "touch-none cursor-grab hover:ring-1 hover:ring-amber-300/55 rounded-2xl z-10"
+              : "touch-none cursor-grab ring-1 ring-amber-300/30 hover:ring-amber-300/65 rounded-2xl z-10"
             : ""
         }`}
       >
@@ -968,6 +1177,22 @@ export const GarmentPreviewCanvas: React.FC<GarmentPreviewCanvasProps> = ({
             onSelectStitch={safeSelectStitch}
             completedLayerIds={completedLayerIds}
           />
+        )}
+
+        {/* 1-Finger Draggable Golden Corner Resize Handle (works in One-Handed Mode & on every pattern!) */}
+        {canDragOnGarment && (
+          <button
+            type="button"
+            onPointerDown={handleResizePointerDown}
+            onPointerMove={handleResizePointerMove}
+            onPointerUp={handleResizePointerUp}
+            onClick={(e) => e.stopPropagation()}
+            title="Drag corner to resize embroidery on garment"
+            aria-label="Drag to resize embroidery"
+            className="touch-none absolute -bottom-2.5 -right-2.5 z-20 flex h-7 w-7 items-center justify-center rounded-full border border-amber-200 bg-[#1a1630]/95 text-amber-300 shadow-lg hover:bg-amber-300 hover:text-[#151120] active:scale-110 transition cursor-nwse-resize"
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
+          </button>
         )}
       </div>
 
